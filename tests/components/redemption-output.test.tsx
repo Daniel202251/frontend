@@ -99,3 +99,44 @@ it("explains zero, one, and two conversions for the selected pinned output token
   expect(host.textContent).toContain("2 conversions before payment");
   expect(host.textContent).toContain("EURC, XLM");
 });
+
+it("lists underlying assets in contract order and identifies the settlement asset without simulated amounts", async () => {
+  const tokens = [
+    baseBundle.tokens[0]!,
+    { ...baseBundle.tokens[0]!, address: "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM", symbol: "EURC" },
+  ];
+
+  await act(() =>
+    root.render(
+      createElement(RedemptionOutput, {
+        bundle: {
+          ...baseBundle,
+          tokens,
+          profile: {
+            ...baseBundle.profile,
+            settlement: tokens[0]!.address,
+            assets: [
+              { asset: tokens[1]!.address, weightBps: 4000 },
+              { asset: tokens[0]!.address, weightBps: 6000 },
+            ],
+          },
+        },
+      }),
+    ),
+  );
+
+  const details = host.querySelector("details.redemption-breakdown") as HTMLDetailsElement;
+  expect(details).toBeTruthy();
+  expect(details.open).toBe(false);
+
+  const summary = details.querySelector("summary")!;
+  await act(() => summary.click());
+  expect(details.open).toBe(true);
+
+  const items = Array.from(details.querySelectorAll("ol > li"));
+  expect(items.length).toBe(2);
+  expect(items[0]!.textContent).toContain("EURC");
+  expect(items[0]!.textContent).toContain(`Converts to ${tokens[0]!.symbol}`);
+  expect(items[1]!.textContent).toContain(tokens[0]!.symbol);
+  expect(items[1]!.textContent).toContain("Settlement asset");
+});

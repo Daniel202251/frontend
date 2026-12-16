@@ -50,6 +50,33 @@ export function RedemptionOutput({ bundle }: { bundle: DeploymentBundle }) {
       </div>
       <p>{t("redemption.only_output", { token: output.symbol })}</p>
       <p data-route-conversions={conversions}>{routeExplanation}</p>
+      <details className="redemption-breakdown">
+        <summary>
+          {t("redemption.underlying_breakdown", {
+            count: String(bundle.profile.assets.length),
+          })}
+        </summary>
+        <ol>
+          {bundle.profile.assets.map((asset) => {
+            const token = bundle.tokens.find(
+              (item) => item.address === asset.asset,
+            )!;
+            const isSettlement = asset.asset === output.address;
+            return (
+              <li key={asset.asset}>
+                <span>{token.symbol}</span>{" "}
+                <span>
+                  {isSettlement
+                    ? t("redemption.settlement_badge")
+                    : t("redemption.converted_badge", {
+                        token: output.symbol,
+                      })}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </details>
     </div>
   );
 }
