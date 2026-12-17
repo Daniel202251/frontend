@@ -569,5 +569,8 @@
   "watch.updating": "Updating this alert",
   "watch.notification_failed": "Browser notifications could not be enabled. Your alerts remain available on this page.",
   "embed.retry": "Retry this signed transaction",
-  "embed.freshness": "Review freshness is checked again before the wallet opens. Refresh to check the amounts and fee again."
+  "embed.freshness": "Review freshness is checked again before the wallet opens. Refresh to check the amounts and fee again.",
+  "embed.unsupported_deployment": "This embed could not verify the deployment or review details. Check the host configuration and try again.",
+  "embed.unsupported_deployment_heading": "This review is not available",
+  "embed.recovery_heading": "Keep this receipt link"
 }
