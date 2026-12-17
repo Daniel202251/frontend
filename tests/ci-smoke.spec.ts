@@ -26,3 +26,22 @@ for (const width of [320, 768, 1440]) {
     });
   }
 }
+
+for (const route of ["/", "/app", "/activity", "/help"]) {
+  test(`disconnected accessibility smoke check on ${route}`, async ({ page }) => {
+    await page.route("https://soroban-testnet.stellar.org/**", (r) => r.abort());
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(route);
+    const headings = page.getByRole("heading");
+    expect(await headings.count()).toBeGreaterThan(0);
+    await expect(headings.first()).toBeVisible();
+    await page.keyboard.press("Tab");
+    const hasFocus = await page.evaluate(() => {
+      const el = document.activeElement;
+      return el !== null && el !== document.body && el !== document.documentElement;
+    });
+    expect(hasFocus).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}

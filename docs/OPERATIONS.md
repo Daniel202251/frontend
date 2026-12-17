@@ -40,3 +40,11 @@ For an SDK update, build/pack from the backend, replace `.vendor/`'s archive and
 `pnpm exec node scripts/check-position-routes.mjs` uses the same genuine isolated Freighter profile to open the second vault position and withdraw through all six pinned vault/output combinations. It submits real testnet transactions. Public evidence is written to sibling `contracts/evidence/freighter-position-routes.json`, including the planned transaction hash before requesting a signature. Reruns reconcile recorded hashes and reuse confirmed deposits; an uncertain signed attempt is never silently replaced. No personal browser profile or injected wallet is used.
 
 `pnpm exec node scripts/check-redemption-output.mjs` uses the isolated genuine Freighter profile and existing testnet shares to prepare unsigned dual-asset vault quotes/reviews for each output token. It checks the single wallet destination, final-minimum denomination, explicit internal leg headings, initially collapsed details and mobile/desktop fit, then records public screenshots/evidence under `artifacts/`. It never signs or submits a transaction and never substitutes balances or RPC responses.
+
+## Testing an unavailable browser wallet
+
+You can verify wallet-absent and rejected-approval states without a real Stellar account:
+
+- **Wallet-absent path:** Open the app in a clean browser profile without Freighter installed (or run unit/component fixtures with no Freighter provider). The UI surfaces an explicit unavailable-wallet state rather than falling back to example balances.
+- **Rejected approval path:** Trigger a signing prompt in a fixture or isolated profile and reject/cancel the approval. Confirm that no transaction is submitted and any pending review state remains clean.
+- **Distinction from real testnet acceptance:** Fixture and wallet-absent checks validate UI error handling only; they do not replace genuine testnet acceptance (`scripts/freighter-journey.mjs`) using the isolated Freighter profile, live API, and real testnet ledger reads.

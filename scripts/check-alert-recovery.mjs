@@ -5,6 +5,29 @@ import { t } from "@mierkhat/copy";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
+
+const REQUIRED_PUBLIC_STAGES = ["watch.met", "watch.rearm", "watch.rearmed"];
+
+function verifyOfflineEvidence(evidencePath) {
+  const raw = fs.readFileSync(evidencePath, "utf8");
+  const evidence = JSON.parse(raw);
+  const stages = Array.isArray(evidence.stages) ? evidence.stages : [];
+  const missing = REQUIRED_PUBLIC_STAGES.filter((s) => !stages.includes(s));
+  if (missing.length > 0) {
+    throw new Error(`Missing required public stages: ${missing.join(", ")}`);
+  }
+  console.log("Offline alert journey evidence verified:", evidencePath);
+}
+
+if (process.argv.includes("--offline")) {
+  const idx = process.argv.indexOf("--evidence");
+  const evidencePath =
+    idx !== -1 && process.argv[idx + 1]
+      ? path.resolve(process.argv[idx + 1])
+      : path.resolve("scripts/fixtures/alert-journey-evidence.json");
+  verifyOfflineEvidence(evidencePath);
+  process.exit(0);
+}
 const expect = baseExpect.configure({ timeout: 120000 }),
   root = path.resolve(".."),
   dir = path.join(root, ".tooling/freighter");

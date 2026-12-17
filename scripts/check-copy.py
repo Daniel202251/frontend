@@ -24,4 +24,26 @@ for path in root.glob('**/*.tsx'):
     for value in re.findall(r'(?:aria-label|title|placeholder|alt)="([^"]+)"',text):
         if value not in allowed and not re.fullmatch(r'[0-9.]+',value):errors.append(str(path.relative_to(root))+': uncataloged attribute '+value)
 if errors:print('\n'.join(errors));sys.exit(1)
+
+# Check for missing and unreferenced copy keys across src/ and embed/.
+referenced_keys=set()
+dynamic_prefixes=set()
+for search_dir in (root/'src', root/'embed'):
+    if not search_dir.exists():continue
+    for path in list(search_dir.rglob('*.ts'))+list(search_dir.rglob('*.tsx')):
+        if any(p in {'node_modules','dist'} for p in path.parts) or '.test.' in path.name:continue
+        content=path.read_text()
+        for key in re.findall(r'\bt\(\s*["\']([^"\']+)["\']',content):
+            referenced_keys.add(key)
+            if key not in copy:
+                errors.append(f'{path.relative_to(root)}: missing catalog entry "{key}"')
+        for prefix in re.findall(r'\bt\(\s*`([a-zA-Z0-9_.-]+\.)\$\{',content):
+            dynamic_prefixes.add(prefix)
+
+for key in sorted(copy):
+    if key in referenced_keys:continue
+    if any(key.startswith(prefix) for prefix in dynamic_prefixes):continue
+    errors.append(f'copy/src/en.json: unreferenced catalog entry "{key}"')
+
+if errors:print('\n'.join(errors));sys.exit(1)
 print(f'PASS: {len(copy)} catalog entries and authored JSX copy checks')
