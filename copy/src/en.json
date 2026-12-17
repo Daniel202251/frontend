@@ -183,6 +183,8 @@
   "home.headline_b": "Set a minimum.",
   "home.intro": "Mierkhat redeems vault shares, swaps the withdrawn assets into one token, and sends it to your wallet. You set the least you'll accept. If they can't meet that minimum, the withdrawal and swaps are reversed.",
   "home.open": "Open workspace",
+  "home.check_position": "Check a position",
+  "home.track_receipt": "Track a receipt",
   "home.explore": "Read what the contract checks",
   "home.network": "Stellar testnet",
   "home.route_title": "From vault shares to one token.",
