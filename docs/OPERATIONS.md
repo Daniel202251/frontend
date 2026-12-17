@@ -40,3 +40,11 @@ For an SDK update, build/pack from the backend, replace `.vendor/`'s archive and
 `pnpm exec node scripts/check-position-routes.mjs` uses the same genuine isolated Freighter profile to open the second vault position and withdraw through all six pinned vault/output combinations. It submits real testnet transactions. Public evidence is written to sibling `contracts/evidence/freighter-position-routes.json`, including the planned transaction hash before requesting a signature. Reruns reconcile recorded hashes and reuse confirmed deposits; an uncertain signed attempt is never silently replaced. No personal browser profile or injected wallet is used.
 
 `pnpm exec node scripts/check-redemption-output.mjs` uses the isolated genuine Freighter profile and existing testnet shares to prepare unsigned dual-asset vault quotes/reviews for each output token. It checks the single wallet destination, final-minimum denomination, explicit internal leg headings, initially collapsed details and mobile/desktop fit, then records public screenshots/evidence under `artifacts/`. It never signs or submits a transaction and never substitutes balances or RPC responses.
+
+## Diagnosing hosted frontend and API version drift
+
+Use this read-only checklist to compare the deployed frontend archive, backend `/v1` responses, and UI availability states without wallet credentials or submitting a transaction:
+
+1. **Deployed frontend archive**: Fetch the hosted `index.html` and verify the hashed asset URLs, CSP headers, and pinned deployment metadata match the expected build output from `dist/` and `vercel.json`.
+2. **Backend API responses**: Query `/v1` health and read-only network/deployment endpoints directly over HTTPS to confirm the API version and network passphrase match the hosted frontend's expected `DeploymentBundle`.
+3. **UI availability states**: Load `/`, `/app`, `/activity`, and `/contracts` in a browser without connecting a wallet and confirm that missing or mismatched backend responses render explicit unavailable/error states rather than stale or placeholder amounts.
