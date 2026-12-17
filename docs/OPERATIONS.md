@@ -41,10 +41,10 @@ For an SDK update, build/pack from the backend, replace `.vendor/`'s archive and
 
 `pnpm exec node scripts/check-redemption-output.mjs` uses the isolated genuine Freighter profile and existing testnet shares to prepare unsigned dual-asset vault quotes/reviews for each output token. It checks the single wallet destination, final-minimum denomination, explicit internal leg headings, initially collapsed details and mobile/desktop fit, then records public screenshots/evidence under `artifacts/`. It never signs or submits a transaction and never substitutes balances or RPC responses.
 
-## Diagnosing hosted frontend and API version drift
+## Testing an unavailable browser wallet
 
-Use this read-only checklist to compare the deployed frontend archive, backend `/v1` responses, and UI availability states without wallet credentials or submitting a transaction:
+You can verify wallet-absent and rejected-approval states without a real Stellar account:
 
-1. **Deployed frontend archive**: Fetch the hosted `index.html` and verify the hashed asset URLs, CSP headers, and pinned deployment metadata match the expected build output from `dist/` and `vercel.json`.
-2. **Backend API responses**: Query `/v1` health and read-only network/deployment endpoints directly over HTTPS to confirm the API version and network passphrase match the hosted frontend's expected `DeploymentBundle`.
-3. **UI availability states**: Load `/`, `/app`, `/activity`, and `/contracts` in a browser without connecting a wallet and confirm that missing or mismatched backend responses render explicit unavailable/error states rather than stale or placeholder amounts.
+- **Wallet-absent path:** Open the app in a clean browser profile without Freighter installed (or run unit/component fixtures with no Freighter provider). The UI surfaces an explicit unavailable-wallet state rather than falling back to example balances.
+- **Rejected approval path:** Trigger a signing prompt in a fixture or isolated profile and reject/cancel the approval. Confirm that no transaction is submitted and any pending review state remains clean.
+- **Distinction from real testnet acceptance:** Fixture and wallet-absent checks validate UI error handling only; they do not replace genuine testnet acceptance (`scripts/freighter-journey.mjs`) using the isolated Freighter profile, live API, and real testnet ledger reads.
