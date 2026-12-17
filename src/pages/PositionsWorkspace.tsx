@@ -78,7 +78,6 @@ export function PositionsWorkspace({
     } catch (error) {
       if (g !== readGeneration.current) return;
       setError(error);
-      setPositions(undefined);
     } finally {
       if (g === readGeneration.current) { readActive.current = false; setLoading(false); }
     }
@@ -149,6 +148,13 @@ export function PositionsWorkspace({
         </button>
       </div>
       <ErrorNotice error={error} />
+      {positions && (
+        <small className="position-freshness" aria-live="polite">
+          {loading
+            ? `Refreshing… (last verified ledger ${(positions as { ledger?: number }).ledger ?? "unknown"})`
+            : `Last verified ledger: ${(positions as { ledger?: number }).ledger ?? "unknown"}`}
+        </small>
+      )}
       {loading && !positions && <Busy label={t("positions.loading")} />}
       <div className="vault-selectors">
         <label>
