@@ -3122,3 +3122,18 @@ details[open] > :not(summary) {
 .amount-field .field-error { margin: 8px 0 0; font-size: .95rem; font-weight: 500; line-height: 1.5; }
 .amount-field > div:has(input[aria-invalid="true"]) { border: 2px solid var(--error); }
 input { caret-color: var(--text); }
+
+/* Keep long contract identifiers selectable and wrapped at narrow widths and high zoom. */
+.receipt-paper code,
+.review-panel code,
+.contract-grid code,
+.receipt-paper dd,
+.review-panel dd,
+.contract-grid dd,
+.contract-grid .identity {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  user-select: text;
+}
