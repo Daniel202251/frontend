@@ -356,3 +356,13 @@ test("closes mobile navigation with Escape and returns focus to its toggle", asy
   await expect(toggle).toBeFocused();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
 });
+
+test("going back from a receipt preserves the prior activity filter", async ({ page }) => {
+  await page.goto("/activity?filter=exit");
+  await expect(page).toHaveURL(/\/activity\?filter=exit/);
+  const hash = publicJourney.operations.exit.hash;
+  await page.goto("/receipt/" + hash);
+  await expect(page).toHaveURL(new RegExp(`/receipt/${hash}`));
+  await page.goBack();
+  await expect(page).toHaveURL(/\/activity\?filter=exit/);
+});
