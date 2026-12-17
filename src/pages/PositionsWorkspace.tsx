@@ -32,7 +32,8 @@ export function PositionsWorkspace({
     [positions, setPositions] = useState<PositionsState>(),
     [error, setError] = useState<unknown>(),
     [loading, setLoading] = useState(false),
-    [locked, setLocked] = useState(false);
+    [locked, setLocked] = useState(false),
+    [sortBy, setSortBy] = useState<"name" | "recent">("name");
   const [walletSnapshot, setWalletSnapshot] = useState<{
     account: AccountState;
     vault: string;
@@ -185,6 +186,20 @@ export function PositionsWorkspace({
                     (p) => p.vault === b.profile.vault.address,
                   ),
               )
+              .sort((a, b) => {
+                if (sortBy === "recent") {
+                  const posA = positions?.positions.find(
+                    (p) => p.vault === a.profile.vault.address,
+                  );
+                  const posB = positions?.positions.find(
+                    (p) => p.vault === b.profile.vault.address,
+                  );
+                  const ledgerA = (posA as { ledger?: number } | undefined)?.ledger ?? 0;
+                  const ledgerB = (posB as { ledger?: number } | undefined)?.ledger ?? 0;
+                  if (ledgerB !== ledgerA) return ledgerB - ledgerA;
+                }
+                return a.vaultName.localeCompare(b.vaultName);
+              })
               .map((b) => {
                 const position = positions?.positions.find(
                   (p) => p.vault === b.profile.vault.address,
@@ -207,6 +222,21 @@ export function PositionsWorkspace({
                   </option>
                 );
               })}
+          </select>
+        </label>
+        <label>
+          <span>Sort vaults</span>
+          <select
+            id="vault-sort"
+            aria-label="Sort vaults"
+            value={sortBy}
+            disabled={locked}
+            onChange={(event) =>
+              setSortBy(event.target.value as "name" | "recent")
+            }
+          >
+            <option value="name">Vault name</option>
+            <option value="recent">Most recently refreshed</option>
           </select>
         </label>
         <label>
