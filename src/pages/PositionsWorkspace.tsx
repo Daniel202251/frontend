@@ -64,6 +64,31 @@ export function PositionsWorkspace({
     (b) => b.profile.vault.address === bundle.profile.vault.address,
   );
   const readGeneration = useRef(0), readActive = useRef(false);
+  const [routeAnnouncement, setRouteAnnouncement] = useState("");
+  const prevChoicesRef = useRef<string | undefined>(undefined);
+  const visibleVaults = vaults.filter(
+    (b) =>
+      !identity ||
+      mode === "deposit" ||
+      positions?.positions.some((p) => p.vault === b.profile.vault.address),
+  );
+  const availableChoicesKey = `${visibleVaults.map((b) => b.profile.vault.address).join(",")}|${outputRoutes.map((b) => b.epoch).join(",")}`;
+  useEffect(() => {
+    if (!positions) {
+      prevChoicesRef.current = undefined;
+      setRouteAnnouncement("");
+      return;
+    }
+    if (
+      prevChoicesRef.current !== undefined &&
+      prevChoicesRef.current !== availableChoicesKey
+    ) {
+      setRouteAnnouncement(
+        `Available route choices updated for ${bundle.vaultName}: ${outputRoutes.length} ${outputRoutes.length === 1 ? "route" : "routes"}.`,
+      );
+    }
+    prevChoicesRef.current = availableChoicesKey;
+  }, [positions, availableChoicesKey, bundle.vaultName, outputRoutes.length]);
   const refresh = useCallback(async () => {
     if (!identity || readActive.current) return;
     const g = readGeneration.current;
@@ -126,38 +151,31 @@ export function PositionsWorkspace({
     focusAfterChange.current = focus;
     setEpoch(next.epoch);
   }
-  const selection = identity ? (
+  const selection = (
     <section className="vault-selection" aria-label={t("positions.heading")}>
       <div className="selection-heading">
         <div>
           <h2>
             {t(
-              mode === "exit"
-                ? "positions.heading"
-                : "positions.deposit_heading",
+              !identity || mode === "deposit"
+                ? "positions.deposit_heading"
+                : "positions.heading",
             )}
           </h2>
           <p>{t("positions.note")}</p>
         </div>
-        <button
-          className="text-button"
-          disabled={locked || loading}
-          onClick={() => void refresh()}
-        >
-          {t("positions.refresh")}
-        </button>
+        {identity && (
+          <button
+            className="text-button"
+            disabled={locked || loading}
+            onClick={() => void refresh()}
+          >
+            {t("positions.refresh")}
+          </button>
+        )}
       </div>
-      <ErrorNotice error={error} />
-      {Boolean(error) && (
-        <button
-          className="button secondary"
-          disabled={locked || loading}
-          onClick={() => void refresh()}
-        >
-          Retry position load
-        </button>
-      )}
-      {loading && !positions && <Busy label={t("positions.loading")} />}
+      {identity && <ErrorNotice error={error} />}
+      {identity && loading && !positions && <Busy label={t("positions.loading")} />}
       <div className="vault-selectors">
         <label>
           <span>
@@ -166,8 +184,12 @@ export function PositionsWorkspace({
           <select
             id="vault-choice"
             aria-label={t("positions.vault")}
-            value={mode === "exit" && !held ? "" : bundle.profile.vault.address}
-            disabled={locked || (mode === "exit" && !positions)}
+            value={
+              identity && mode === "exit" && !held
+                ? ""
+                : bundle.profile.vault.address
+            }
+            disabled={locked || (!!identity && mode === "exit" && !positions)}
             onChange={(event) => {
               const selected =
                 routes.find(
@@ -181,7 +203,7 @@ export function PositionsWorkspace({
               if (selected) select(selected, "vault-choice");
             }}
           >
-            {mode === "exit" && (
+            {identity && mode === "exit" && (
               <option value="" disabled>
                 {t("positions.choose")}
               </option>
@@ -189,15 +211,18 @@ export function PositionsWorkspace({
             {vaults
               .filter(
                 (b) =>
+                  !identity ||
                   mode === "deposit" ||
                   positions?.positions.some(
                     (p) => p.vault === b.profile.vault.address,
                   ),
               )
               .map((b) => {
-                const position = positions?.positions.find(
-                  (p) => p.vault === b.profile.vault.address,
-                );
+                const position = identity
+                  ? positions?.positions.find(
+                      (p) => p.vault === b.profile.vault.address,
+                    )
+                  : undefined;
                 return (
                   <option
                     key={b.profile.vault.address}
@@ -224,7 +249,7 @@ export function PositionsWorkspace({
             id="output-choice"
             aria-label={t("positions.output")}
             value={bundle.epoch}
-            disabled={locked || (mode === "exit" && !held)}
+            disabled={locked || (!!identity && mode === "exit" && !held)}
             onChange={(event) => {
               const next = outputRoutes.find(
                 (b) => b.epoch === event.target.value,
@@ -245,7 +270,7 @@ export function PositionsWorkspace({
           <small>{t("positions.output_note")}</small>
         </label>
       </div>
-      {mode === "exit" && !held && (error || positions) && (
+      {identity && positions && !positions.positions.length && mode === "exit" && (
         <div className="position-empty">
           <p>
             {error
@@ -268,32 +293,11 @@ export function PositionsWorkspace({
         value={bundle.profile.vault.address}
         link
       />
-      {outputRoutes.length > 0 && (
-        <div className="route-comparison" aria-label="Pinned redemption routes">
-          <small>Pinned redemption routes (read-only)</small>
-          <ul>
-            {outputRoutes.map((b) => {
-              const settlementToken = b.tokens.find(
-                (token) => token.address === b.profile.settlement,
-              );
-              const directConversions = b.tokens.filter(
-                (token) => token.address !== b.profile.settlement,
-              ).length;
-              return (
-                <li key={b.epoch}>
-                  <span>{settlementToken?.symbol ?? b.profile.settlement}</span>
-                  {" · "}
-                  <span>{directConversions} direct conversions</span>
-                  {" · "}
-                  <span>{b.vaultName}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
+      <div className="sr-only" aria-live="polite" role="status">
+        {routeAnnouncement}
+      </div>
     </section>
-  ) : undefined;
+  );
   // Only selection/navigation uses this recent snapshot. Quotes, preparation and
   // signing still verify the selected deployment and current network state.
   const initialAccount =
