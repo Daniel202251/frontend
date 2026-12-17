@@ -30,6 +30,20 @@ export interface MierkhatReviewProps {
   lookup: (hash: string) => Promise<Observation>;
   onReceipt: (observation: Observation) => void;
   onStatus: (status: string) => void;
+  recoveryHeading?: string;
+}
+interface ReviewContext {
+  bundle: DeploymentBundle;
+  shownDraft: ExitDraft;
+  shownReview: Review | undefined;
+  token: DeploymentBundle["tokens"][number];
+  migration: DeploymentBundle["migration"];
+  currentMinimum: string;
+}
+let instanceSequence = 0;
+function nextInstanceId() {
+  instanceSequence += 1;
+  return `mierkhat-review-${instanceSequence}`;
 }
 export function MierkhatReview(props: MierkhatReviewProps) {
   const controller = useRef(new ExitController()),
@@ -44,20 +58,37 @@ export function MierkhatReview(props: MierkhatReviewProps) {
     [error, setError] = useState<CopyKey>(),
     [confirmed, setConfirmed] = useState(false);
   const [signedContext, setSignedContext] = useState<{ bundle: DeploymentBundle; review: Review }>();
-  const bundle = validateBundle(signedContext?.bundle ?? props.deployment);
-  const shownDraft = signedContext?.review.draft ?? props.draft;
-  const shownReview = signedContext?.review ?? review;
-  validateIntent(shownDraft, bundle);
-  const token = bundle.tokens.find(
-    (t) => t.address === bundle.profile.settlement,
-  )!;
-  const migration = bundle.migration,
-    bounds = shownDraft.intent.migration;
-  const currentMinimum =
-    bounds?.min_destination_shares ?? shownDraft.intent.min_receive;
-  const lowered =
-    lastMinimum.current !== undefined &&
-    BigInt(currentMinimum) < lastMinimum.current;
+  const [instanceId] = useState(nextInstanceId);
+  const headingId = `${instanceId}-heading`,
+    statusId = `${instanceId}-status`,
+    errorId = `${instanceId}-error`,
+    confirmId = `${instanceId}-confirm`,
+    recoveryHeadingId = `${instanceId}-recovery-heading`;
+  let context: ReviewContext | undefined;
+  try {
+    const bundle = validateBundle(signedContext?.bundle ?? props.deployment);
+    const shownDraft = signedContext?.review.draft ?? props.draft;
+    const shownReview = signedContext?.review ?? review;
+    validateIntent(shownDraft, bundle);
+    const token = bundle.tokens.find(
+      (candidate) => candidate.address === bundle.profile.settlement,
+    );
+    if (!token) throw new MierkhatError("TokenMetadata", "embed.unsupported_deployment");
+    const bounds = shownDraft.intent.migration;
+    context = {
+      bundle,
+      shownDraft,
+      shownReview,
+      token,
+      migration: bundle.migration,
+      currentMinimum:
+        bounds?.min_destination_shares ?? shownDraft.intent.min_receive,
+    };
+  } catch {
+    context = undefined;
+  }
+  const supported = context !== undefined;
+  const effectiveStatus = supported ? status : "unavailable";
   useEffect(() => {
     controller.current.setDraft(props.draft);
     setReview(undefined);
@@ -70,10 +101,10 @@ export function MierkhatReview(props: MierkhatReviewProps) {
     };
   }, [props.draft.revision, intentHash(props.draft.intent)]);
   useEffect(() => {
-    props.onStatus(status);
-  }, [status]);
+    props.onStatus(effectiveStatus);
+  }, [effectiveStatus]);
   useEffect(() => {
-    if (!pending) return;
+    if (!pending || !supported) return;
     const abort = new AbortController();
     void (async () => {
       for await (const value of watchExit(
@@ -92,7 +123,28 @@ export function MierkhatReview(props: MierkhatReviewProps) {
       }
     })();
     return () => abort.abort();
-  }, [pending?.hash]);
+  }, [pending?.hash, supported]);
+  if (!context) {
+    return (
+      <section aria-labelledby={headingId}>
+        <h2 id={headingId}>{t("embed.unsupported_deployment_heading")}</h2>
+        <p id={errorId} role="alert">
+          {t("embed.unsupported_deployment")}
+        </p>
+      </section>
+    );
+  }
+  const {
+    bundle,
+    shownDraft,
+    shownReview,
+    token,
+    migration,
+    currentMinimum,
+  } = context;
+  const lowered =
+    lastMinimum.current !== undefined &&
+    BigInt(currentMinimum) < lastMinimum.current;
   async function send(attempt: SignedAttempt, pointer: PendingPointer) {
     if (sending.current || terminal.current) return;
     sending.current = true;
@@ -121,8 +173,8 @@ export function MierkhatReview(props: MierkhatReviewProps) {
     }
   }
   return (
-    <section aria-label={t("action.review")}>
-      <h2>{t("action.review")}</h2>
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId}>{t("action.review")}</h2>
       <p>
         {migration
           ? t("migration.notices")
@@ -237,7 +289,7 @@ export function MierkhatReview(props: MierkhatReviewProps) {
           {t("receipt.hash")}: <code>{pending.hash}</code>
         </p>
       )}
-      <p role="status">
+      <p id={statusId} role="status">
         {status === "pending"
           ? t("pending.heading")
           : status === "unknown"
@@ -252,10 +304,11 @@ export function MierkhatReview(props: MierkhatReviewProps) {
                     ? t("service.unavailable")
                     : ""}
       </p>
-      {error && <p role="alert">{t(error)}</p>}
+      {error && <p id={errorId} role="alert">{t(error)}</p>}
       {review && !pending && !unsent && (
-        <label>
+        <label htmlFor={confirmId}>
           <input
+            id={confirmId}
             type="checkbox"
             checked={confirmed}
             onChange={(e) => setConfirmed(e.target.checked)}
@@ -265,7 +318,13 @@ export function MierkhatReview(props: MierkhatReviewProps) {
       )}
       {unsent && (
         <div>
+          <h3 id={recoveryHeadingId}>
+            {props.recoveryHeading ?? t("embed.recovery_heading")}
+          </h3>
           <p>{t("app.storage_before_send")}</p>
+          <p>
+            {t("receipt.hash")}: <code>{unsent.attempt.txHash}</code>
+          </p>
           <a
             href={`/receipt/${unsent.attempt.txHash}?environment=${unsent.pointer.environment}`}
           >
