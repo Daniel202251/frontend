@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { TESTNET_ISSUER, type DeploymentBundle } from "@mierkhat/sdk";
 import { t, type CopyKey } from "../copy.js";
@@ -54,6 +55,7 @@ export function Contracts({ bundle }: { bundle: DeploymentBundle }) {
   );
 }
 export function Help() {
+  const [query, setQuery] = useState("");
   const questions: [CopyKey, CopyKey][] = [
     ["help.atomic", "help.atomic_body"],
     ["help.settlement", "help.settlement_body"],
@@ -63,20 +65,44 @@ export function Help() {
     ["help.testnet", "help.testnet_body"],
     ["help.preflight", "help.preflight_body"],
   ];
+  const normalized = query.trim().toLowerCase();
+  const filtered = normalized
+    ? questions.filter(
+        ([q, a]) =>
+          t(q).toLowerCase().includes(normalized) ||
+          t(a).toLowerCase().includes(normalized),
+      )
+    : questions;
   return (
     <main id="main" className="wrap standard-page help-page">
       <PageHeading title={t("help.title")} intro={t("app.help_intro")} />
-      <div className="condition-list">
-        {questions.map(([q, a]) => (
-          <details key={q} id={q === "help.testnet" ? "testnet" : undefined} open={q === "help.testnet" && location.hash === "#testnet" ? true : undefined}>
-            <summary>
-              <span>{t(q)}</span>
-              <ChevronDown {...icon} />
-            </summary>
-            <p>{t(a)}</p>
-          </details>
-        ))}
+      <div className="help-search">
+        <label htmlFor="help-search-input">Search help topics</label>
+        <input
+          id="help-search-input"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search questions and answers..."
+        />
       </div>
+      {filtered.length === 0 ? (
+        <p role="status" className="notice help-no-results">
+          No matching help topics found.
+        </p>
+      ) : (
+        <div className="condition-list">
+          {filtered.map(([q, a]) => (
+            <details key={q} id={q === "help.testnet" ? "testnet" : undefined} open={q === "help.testnet" && location.hash === "#testnet" ? true : undefined}>
+              <summary>
+                <span>{t(q)}</span>
+                <ChevronDown {...icon} />
+              </summary>
+              <p>{t(a)}</p>
+            </details>
+          ))}
+        </div>
+      )}
       <p className="fine-print">{t("help.limits")}</p>
       <a className="button" href="/app">
         {t("home.open")}
