@@ -64,6 +64,31 @@ export function PositionsWorkspace({
     (b) => b.profile.vault.address === bundle.profile.vault.address,
   );
   const readGeneration = useRef(0), readActive = useRef(false);
+  const [routeAnnouncement, setRouteAnnouncement] = useState("");
+  const prevChoicesRef = useRef<string | undefined>(undefined);
+  const visibleVaults = vaults.filter(
+    (b) =>
+      !identity ||
+      mode === "deposit" ||
+      positions?.positions.some((p) => p.vault === b.profile.vault.address),
+  );
+  const availableChoicesKey = `${visibleVaults.map((b) => b.profile.vault.address).join(",")}|${outputRoutes.map((b) => b.epoch).join(",")}`;
+  useEffect(() => {
+    if (!positions) {
+      prevChoicesRef.current = undefined;
+      setRouteAnnouncement("");
+      return;
+    }
+    if (
+      prevChoicesRef.current !== undefined &&
+      prevChoicesRef.current !== availableChoicesKey
+    ) {
+      setRouteAnnouncement(
+        `Available route choices updated for ${bundle.vaultName}: ${outputRoutes.length} ${outputRoutes.length === 1 ? "route" : "routes"}.`,
+      );
+    }
+    prevChoicesRef.current = availableChoicesKey;
+  }, [positions, availableChoicesKey, bundle.vaultName, outputRoutes.length]);
   const refresh = useCallback(async () => {
     if (!identity || readActive.current) return;
     const g = readGeneration.current;
@@ -258,6 +283,9 @@ export function PositionsWorkspace({
         value={bundle.profile.vault.address}
         link
       />
+      <div className="sr-only" aria-live="polite" role="status">
+        {routeAnnouncement}
+      </div>
     </section>
   );
   // Only selection/navigation uses this recent snapshot. Quotes, preparation and
