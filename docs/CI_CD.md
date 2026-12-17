@@ -32,6 +32,24 @@ A failed build or staged smoke test leaves the previous deployment live. A post-
 
 For a confirmed application regression, inspect the deployment and use authenticated `vercel rollback <known-good-production-deployment>` in the linked project. Database changes are independent: preserve `PAYLOAD_KEY` and uncertain encrypted attempts, and never request new signatures for uncertain operations. Backend migrations run under the existing session advisory lock during startup. Migrations should remain additive and compatible with the previous deployment; review schema changes separately. `vercel promote` restores domain assignment after rollback, and every normal pipeline release explicitly promotes its tested production deployment. QStash, cron authentication and existing database settings stay in Vercel; the pipeline does not recreate them.
 
+### Rolling back a frontend build with its matching SDK archive
+
+When reverting a frontend release independently of the backend (either via `git revert` on `main` or by restoring a known-good commit):
+
+1. **Restore the matching SDK archive and pins together:** Ensure the reverted commit keeps `.vendor/` (the packed `@mierkhat/sdk` archive), `package.json`, `embed/package.json`, `pnpm-lock.yaml`, `src/deployments.json`, and `.github/compatibility.json` aligned. Never mix a rolled-back frontend source tree with a newer `.vendor/` SDK archive or newer `compatibility.json` pins.
+2. **Verify pinned epochs and compatibility:**
+   ```sh
+   python3 scripts/check-compatibility.py
+   ```
+   This confirms the frontend deployment registry, pinned sibling commits in `.github/compatibility.json`, SDK archive checksum, and generated ABIs still match without requiring backend changes.
+3. **Verify the app and embed output:**
+   ```sh
+   pnpm build
+   pnpm --dir embed build
+   pnpm exec vitest run tests/components/embed.test.tsx
+   ```
+   Confirm that both the main application bundle and `embed` output build cleanly against the restored SDK archive and that embed component tests pass. *(Note: these verification commands are documented from the repository's existing CI configuration and were not executed during this documentation update.)*
+
 ## Coordinating the three repositories
 
 `.github/compatibility.json` stores immutable reviewed sibling commits rather than following mutable branches. Checks compare the frontend and backend deployment registries, forbid enabled mainnet profiles, bind enabled executable hashes and migration identities to contract evidence, and verify the frontend archive checksum, SDK source tree, app/embed dependency references and both generated ABIs. CI reads only public files from pinned commits and never needs a cross-repository write token.
