@@ -148,6 +148,15 @@ export function PositionsWorkspace({
         </button>
       </div>
       <ErrorNotice error={error} />
+      {Boolean(error) && (
+        <button
+          className="button secondary"
+          disabled={locked || loading}
+          onClick={() => void refresh()}
+        >
+          Retry position load
+        </button>
+      )}
       {loading && !positions && <Busy label={t("positions.loading")} />}
       <div className="vault-selectors">
         <label>
@@ -236,10 +245,20 @@ export function PositionsWorkspace({
           <small>{t("positions.output_note")}</small>
         </label>
       </div>
-      {positions && !positions.positions.length && mode === "exit" && (
+      {mode === "exit" && !held && (error || positions) && (
         <div className="position-empty">
-          <p>{t("positions.empty")}</p>
-          <button className="button secondary" disabled={locked} onClick={() => setMode("deposit")}>
+          <p>
+            {error
+              ? "Position read unavailable for the requested vault."
+              : positions && !positions.positions.length
+                ? t("positions.empty")
+                : "No shares held in the requested vault for the current account."}
+          </p>
+          <button
+            className="button secondary"
+            disabled={locked}
+            onClick={() => setMode("deposit")}
+          >
             {t("positions.start_deposit")}
           </button>
         </div>
@@ -249,6 +268,30 @@ export function PositionsWorkspace({
         value={bundle.profile.vault.address}
         link
       />
+      {outputRoutes.length > 0 && (
+        <div className="route-comparison" aria-label="Pinned redemption routes">
+          <small>Pinned redemption routes (read-only)</small>
+          <ul>
+            {outputRoutes.map((b) => {
+              const settlementToken = b.tokens.find(
+                (token) => token.address === b.profile.settlement,
+              );
+              const directConversions = b.tokens.filter(
+                (token) => token.address !== b.profile.settlement,
+              ).length;
+              return (
+                <li key={b.epoch}>
+                  <span>{settlementToken?.symbol ?? b.profile.settlement}</span>
+                  {" · "}
+                  <span>{directConversions} direct conversions</span>
+                  {" · "}
+                  <span>{b.vaultName}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </section>
   ) : undefined;
   // Only selection/navigation uses this recent snapshot. Quotes, preparation and

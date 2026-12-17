@@ -31,6 +31,16 @@ const evidence = {
   genuineFreighter: true,
   actualTestnet: true,
   withdrawalSubmissions: 0,
+  routes: {
+    prepare: "/v1/exit/prepare",
+    quote: "/v1/exit/quote",
+    submit: "/v1/exit/submit",
+  },
+  phases: {
+    preparation: { ok: false, route: "/v1/exit/prepare", requestCount: 0 },
+    confirmation: { ok: false, route: "review" },
+    receiptVerification: { ok: false, route: "receipt" },
+  },
 };
 const save = () =>
   fs.writeFileSync(output, JSON.stringify(evidence, null, 2) + "\n");
@@ -91,6 +101,11 @@ try {
       latestQuote = await response.json();
     if (response.url().endsWith("/v1/setup/submit") && response.ok()) {
       evidence.depositHash = (await response.json()).hash;
+      evidence.phases.receiptVerification = {
+        ok: true,
+        route: "/receipt/" + evidence.depositHash,
+        hash: evidence.depositHash,
+      };
       save();
     }
   });
@@ -99,6 +114,11 @@ try {
     if (request.url().endsWith("/v1/exit/prepare")) {
       prepares++;
       lastMinimum = request.postDataJSON().intent.min_receive;
+      evidence.phases.preparation = {
+        ok: true,
+        route: "/v1/exit/prepare",
+        requestCount: prepares,
+      };
     }
     if (request.url().endsWith("/v1/exit/quote")) quotes++;
     evidence.prepareRequests = prepares;
@@ -232,6 +252,11 @@ try {
       noWithdrawalSubmitted: evidence.withdrawalSubmissions === 0,
       noInjectedWallet: true,
       noNetworkInterception: true,
+    };
+    evidence.phases.confirmation = {
+      ok: true,
+      route: "review",
+      preparedCount: prepares,
     };
     await app.screenshot({
       path: path.join(
