@@ -50,10 +50,16 @@ export function Home({
           </h1>
           <div className="hero-bottom">
             <p>{t("home.intro")}</p>
-            <a className="button" href="/app">
-              {t("home.open")}
-              <ArrowUpRight {...icon} />
-            </a>
+            <div className="hero-actions">
+              <a className="button" href="/app">
+                {t("home.check_position")}
+                <ArrowUpRight {...icon} />
+              </a>
+              <a className="text-link" href="/activity">
+                {t("home.track_receipt")}
+                <ArrowUpRight {...icon} />
+              </a>
+            </div>
           </div>
           <TestnetScope />
         </div>
