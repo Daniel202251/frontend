@@ -32,7 +32,8 @@ export function PositionsWorkspace({
     [positions, setPositions] = useState<PositionsState>(),
     [error, setError] = useState<unknown>(),
     [loading, setLoading] = useState(false),
-    [locked, setLocked] = useState(false);
+    [locked, setLocked] = useState(false),
+    [sortBy, setSortBy] = useState<"name" | "recent">("name");
   const [walletSnapshot, setWalletSnapshot] = useState<{
     account: AccountState;
     vault: string;
@@ -102,7 +103,6 @@ export function PositionsWorkspace({
     } catch (error) {
       if (g !== readGeneration.current) return;
       setError(error);
-      setPositions(undefined);
     } finally {
       if (g === readGeneration.current) { readActive.current = false; setLoading(false); }
     }
@@ -174,8 +174,15 @@ export function PositionsWorkspace({
           </button>
         )}
       </div>
-      {identity && <ErrorNotice error={error} />}
-      {identity && loading && !positions && <Busy label={t("positions.loading")} />}
+      <ErrorNotice error={error} />
+      {positions && (
+        <small className="position-freshness" aria-live="polite">
+          {loading
+            ? `Refreshing… (last verified ledger ${(positions as { ledger?: number }).ledger ?? "unknown"})`
+            : `Last verified ledger: ${(positions as { ledger?: number }).ledger ?? "unknown"}`}
+        </small>
+      )}
+      {loading && !positions && <Busy label={t("positions.loading")} />}
       <div className="vault-selectors">
         <label>
           <span>
@@ -217,6 +224,20 @@ export function PositionsWorkspace({
                     (p) => p.vault === b.profile.vault.address,
                   ),
               )
+              .sort((a, b) => {
+                if (sortBy === "recent") {
+                  const posA = positions?.positions.find(
+                    (p) => p.vault === a.profile.vault.address,
+                  );
+                  const posB = positions?.positions.find(
+                    (p) => p.vault === b.profile.vault.address,
+                  );
+                  const ledgerA = (posA as { ledger?: number } | undefined)?.ledger ?? 0;
+                  const ledgerB = (posB as { ledger?: number } | undefined)?.ledger ?? 0;
+                  if (ledgerB !== ledgerA) return ledgerB - ledgerA;
+                }
+                return a.vaultName.localeCompare(b.vaultName);
+              })
               .map((b) => {
                 const position = identity
                   ? positions?.positions.find(
@@ -241,6 +262,21 @@ export function PositionsWorkspace({
                   </option>
                 );
               })}
+          </select>
+        </label>
+        <label>
+          <span>Sort vaults</span>
+          <select
+            id="vault-sort"
+            aria-label="Sort vaults"
+            value={sortBy}
+            disabled={locked}
+            onChange={(event) =>
+              setSortBy(event.target.value as "name" | "recent")
+            }
+          >
+            <option value="name">Vault name</option>
+            <option value="recent">Most recently refreshed</option>
           </select>
         </label>
         <label>
