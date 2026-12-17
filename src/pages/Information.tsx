@@ -46,6 +46,22 @@ export function Contracts({ bundle }: { bundle: DeploymentBundle }) {
       </div>
       <Identity label={t("contracts.profile")} value={bundle.profileHash} />
       <p className="notice">{t("contracts.review_note")}</p>
+      <section className="review-distinction" aria-label="Deployment review and audit status">
+        <h2>Reviewed deployment vs. independent audit</h2>
+        <p>
+          <strong>Reviewed deployment:</strong> The pinned testnet addresses and profile hash above
+          match the published deployment configuration.
+        </p>
+        <p>
+          <strong>Independent audit:</strong> This testnet deployment has not completed an
+          independent third-party security audit. It is for Stellar testnet use only and does not
+          indicate mainnet availability.
+        </p>
+        <p>
+          <strong>Public evidence status:</strong> Inspect the raw deployment bundle below to verify
+          the published contract identifiers and profile hash.
+        </p>
+      </section>
       <details className="review-details">
         <summary>{t("details.raw")}</summary>
         <pre>{JSON.stringify(bundle, null, 2)}</pre>
