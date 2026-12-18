@@ -37,6 +37,15 @@ export function ErrorNotice({
   if (!error) return null;
   const key =
     error instanceof MierkhatError ? error.copyKey : "service.unavailable";
+  const retryAfterSeconds =
+    error instanceof MierkhatError &&
+    error.retryable &&
+    "retryAfterSeconds" in error &&
+    typeof error.retryAfterSeconds === "number" &&
+    Number.isSafeInteger(error.retryAfterSeconds) &&
+    error.retryAfterSeconds > 0
+      ? error.retryAfterSeconds
+      : undefined;
   let message: string;
   try {
     message = t(key as CopyKey, { decimals: 7 });
@@ -48,6 +57,9 @@ export function ErrorNotice({
       <CircleAlert {...icon} />
       <div>
         <p>{message}</p>
+        {retryAfterSeconds !== undefined && (
+          <p>{t("error.retry_after", { seconds: retryAfterSeconds })}</p>
+        )}
         {error instanceof MierkhatError && (
           <small>{t("error.code", { code: error.code })}</small>
         )}
