@@ -23,6 +23,9 @@ export function WithdrawalReadiness({
     [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>();
   const generation = useRef(0);
+  const identity = `${owner}:${bundle.epoch}`;
+  const identityRef = useRef(identity);
+  identityRef.current = identity;
   useEffect(() => {
     generation.current++;
     setResult(undefined);
@@ -35,18 +38,19 @@ export function WithdrawalReadiness({
   }, [owner, bundle.epoch]);
   async function check() {
     const g = ++generation.current;
+    const requestIdentity = identityRef.current;
     setBusy(true);
     setError(undefined);
     try {
       const r = await api.readiness(owner, bundle.epoch);
-      if (g === generation.current) setResult(r);
+      if (g === generation.current && requestIdentity === identityRef.current) setResult(r);
     } catch (e) {
-      if (g === generation.current) {
+      if (g === generation.current && requestIdentity === identityRef.current) {
         setError(e);
         setResult(undefined);
       }
     } finally {
-      if (g === generation.current) setBusy(false);
+      if (g === generation.current && requestIdentity === identityRef.current) setBusy(false);
     }
   }
   const token = bundle.tokens.find(
