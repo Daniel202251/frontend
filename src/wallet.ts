@@ -7,18 +7,28 @@ import {
 } from "@stellar/freighter-api";
 import type { WalletAdapter } from "@mierkhat/sdk";
 import { MierkhatError } from "@mierkhat/sdk";
+async function readIdentity() {
+  const [account, network] = await Promise.all([
+    getAddress(),
+    getNetworkDetails(),
+  ]);
+  if (account.error || network.error || !account.address)
+    throw new MierkhatError("WalletUnavailable", "wallet.unavailable");
+  return {
+    address: account.address,
+    networkPassphrase: network.networkPassphrase,
+  };
+}
 export const wallet: WalletAdapter = {
   async identity() {
-    const [account, network] = await Promise.all([
-      getAddress(),
-      getNetworkDetails(),
-    ]);
-    if (account.error || network.error || !account.address)
-      throw new MierkhatError("WalletUnavailable", "wallet.unavailable");
-    return {
-      address: account.address,
-      networkPassphrase: network.networkPassphrase,
-    };
+    const first = await readIdentity(),
+      second = await readIdentity();
+    if (
+      first.address !== second.address ||
+      first.networkPassphrase !== second.networkPassphrase
+    )
+      throw new MierkhatError("WalletChanged", "wallet.changed");
+    return second;
   },
   async sign(transactionXdr, networkPassphrase, address) {
     const result = await signTransaction(transactionXdr, {
