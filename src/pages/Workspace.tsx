@@ -61,6 +61,8 @@ import { RedemptionOutput } from "../components/RedemptionOutput.js";
 import { WithdrawalProgress } from "../components/WithdrawalProgress.js";
 import { WithdrawalConfirmation } from "../components/WithdrawalConfirmation.js";
 import { minimumAfterQuote, sharePreset, remainingPosition } from "../withdrawal.js";
+import { hasUnsavedUnsignedWithdrawal } from "../draftGuard.js";
+import { useDraftGuard } from "../useDraftGuard.js";
 export interface WalletIdentity {
   address: string;
   networkPassphrase: string;
@@ -147,6 +149,20 @@ export function Workspace({
   const generation = useRef(0),
     controller = useRef(new ExitController()),
     prompt = useRef(false);
+  const allowReceiptNavigation = useDraftGuard(
+    hasUnsavedUnsignedWithdrawal({
+      mode,
+      shares,
+      target,
+      minimum,
+      minimumEdited,
+      quote,
+      review,
+      setup,
+      unsent,
+      signing,
+    }),
+  );
   useEffect(() => {
     onLockChange?.(busy || signing || !!unsent);
   }, [busy, signing, unsent, onLockChange]);
@@ -195,9 +211,12 @@ export function Workspace({
       const pending = records.find(
         (r) => !r.terminal && !!r.kind && (!r.owner || r.owner === owner),
       );
-      if (pending) location.replace("/receipt/" + pending.hash);
+      if (pending) {
+        allowReceiptNavigation();
+        location.replace("/receipt/" + pending.hash);
+      }
     } catch {}
-  }, []);
+  }, [allowReceiptNavigation]);
   useEffect(() => {
     try {
       const d = JSON.parse(
@@ -456,6 +475,7 @@ export function Workspace({
     }
     try {
       await send();
+      allowReceiptNavigation();
       location.assign("/receipt/" + hash);
     } catch {
       setUnsent({ hash, send, record, saved: true });
@@ -539,6 +559,7 @@ export function Workspace({
       try {
         rememberPending(record, localStorage);
       } catch {}
+      allowReceiptNavigation();
       location.assign("/receipt/" + r.hash);
     });
   }
@@ -748,6 +769,7 @@ export function Workspace({
                 saved={unsent.saved}
                 retry={async () => {
                   await unsent.send();
+                  allowReceiptNavigation();
                   location.assign("/receipt/" + unsent.hash);
                 }}
               />
