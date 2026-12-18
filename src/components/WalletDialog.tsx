@@ -15,6 +15,12 @@ export function WalletDialog({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
+    closeButton = useRef<HTMLButtonElement>(null),
+    opener = useRef<HTMLElement | null>(
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null,
+    ),
     generation = useRef(0);
   const [availability, setAvailability] = useState<
     "checking" | "available" | "missing" | "unavailable"
@@ -32,8 +38,20 @@ export function WalletDialog({
     return () => {
       generation.current++;
       element.close();
+      if (opener.current?.isConnected) opener.current.focus();
     };
   }, []);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    const active = document.activeElement;
+    const disabled =
+      active instanceof HTMLElement &&
+      "disabled" in active &&
+      Boolean((active as HTMLButtonElement).disabled);
+    if (!active || !element.contains(active) || disabled)
+      closeButton.current?.focus({ preventScroll: true });
+  }, [availability, connecting]);
   return (
     <dialog
       ref={dialog}
@@ -62,6 +80,7 @@ export function WalletDialog({
           <Wallet size={26} strokeWidth={1.4} aria-hidden="true" />
         </span>
         <button
+          ref={closeButton}
           className="dialog-close"
           autoFocus
           aria-label={t("wallet.close")}
