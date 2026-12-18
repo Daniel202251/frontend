@@ -31,6 +31,7 @@
   "network.mainnet": "Stellar mainnet",
   "network.local": "Local network",
   "network.wrong": "This app uses Stellar testnet. Switch Freighter to that network, then reconnect.",
+  "network.recheck": "Check network again",
   "action.heading": "Withdraw from the vault",
   "action.intro": "Enter the shares you want to redeem and the minimum amount you want back. Those amounts become requirements of the transaction.",
   "action.boundary": "The withdrawal and swaps complete together",
