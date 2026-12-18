@@ -12,6 +12,7 @@ import {
   LoaderCircle,
   CircleAlert,
   ChevronDown,
+  RefreshCw,
 } from "lucide-react";
 import { MierkhatError } from "@mierkhat/sdk";
 import { t, type CopyKey } from "../copy.js";
@@ -75,7 +76,29 @@ export function Busy({ label }: { label?: string } = {}) {
     </span>
   );
 }
-
+export function WrongNetworkNotice({
+  required,
+  onRecheck,
+}: {
+  required: string;
+  onRecheck: () => void;
+}) {
+  return (
+    <div className="notice error wrong-network-notice" role="alert">
+      <CircleAlert {...icon} />
+      <div>
+        <p>{t("network.wrong")}</p>
+        <small>
+          {t("network.label")}: {required}
+        </small>
+      </div>
+      <button className="text-button" onClick={onRecheck}>
+        <RefreshCw {...icon} />
+        {t("network.recheck")}
+      </button>
+    </div>
+  );
+}
 export function TestnetScope() {
   return (
     <p className="testnet-scope">
