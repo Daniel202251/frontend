@@ -118,6 +118,7 @@
   "input.positive": "Enter an amount above zero.",
   "input.too_large": "This amount is larger than the contract can handle. Check the digits and enter a smaller amount.",
   "error.summary": "Check these details before continuing",
+  "error.retry_after": "The server recommends waiting {seconds} seconds before retrying.",
   "service.unavailable": "We couldn't read the network just now. Your entered amounts are still here. Try the request again before signing.",
   "service.offline": "The browser appears to be offline. Reconnect before requesting a quote or checking a transaction.",
   "service.busy": "The request limit has been reached. Wait a little before trying again.",
