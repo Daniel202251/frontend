@@ -143,6 +143,7 @@ try {
     await app
       .getByLabel(t("action.shares"), { exact: true })
       .fill(formatAmount(shares, route.shareDecimals));
+    let quoteData;
     for (let attempt = 0; attempt < 3; attempt++) {
       const pending = app.waitForResponse(
         (response) => new URL(response.url()).pathname === "/v1/exit/quote",
@@ -151,22 +152,59 @@ try {
         .getByRole("button", { name: t("exit.quote"), exact: true })
         .click();
       const quoted = await pending;
-      if (quoted.ok()) break;
+      if (quoted.ok()) {
+        quoteData = await quoted.json();
+        break;
+      }
       if (![429, 503].includes(quoted.status()) || attempt === 2)
         throw Error("Actual quote failed: " + quoted.status());
       await app.waitForTimeout(5000);
     }
     const quote = app.locator(".live-quote"),
-      quoteDetails = quote.locator(".internal-quote-details");
+      quoteDetails = quote.locator(".internal-quote-details"),
+      quoteUnits = quote.locator(".withdrawal-quote-units"),
+      quoteUnitValues = quoteUnits.locator("dd"),
+      minimumField = app.getByLabel(t("action.minimum"), { exact: true });
     await expect(quote.locator(".redemption-output strong")).toHaveText(
       target.symbol,
     );
     await expect(quote.locator(".redemption-output")).toContainText(
       t("redemption.only_output", { token: target.symbol }),
     );
-    await expect(quote.locator(".quote-total")).toContainText(
-      t("redemption.estimated_wallet", { token: target.symbol }),
+    await expect(quoteUnits.locator("dt")).toHaveText([
+      t("exit.quote_shares"),
+      t("exit.quote_output"),
+      t("exit.quote_fee_ceiling"),
+    ]);
+    await expect(quoteUnitValues.nth(0).locator("strong")).toHaveText(
+      formatAmount(quoteData.sharesRaw, route.shareDecimals),
     );
+    await expect(quoteUnitValues.nth(0).locator("span")).toHaveText(
+      t("app.shares_unit"),
+    );
+    await expect(quoteUnitValues.nth(1).locator("strong")).toHaveText(
+      formatAmount(quoteData.receiveRaw, target.decimals),
+    );
+    await expect(quoteUnitValues.nth(1).locator("span")).toHaveText(
+      target.symbol,
+    );
+    await expect(quoteUnitValues.nth(2).locator("strong")).toHaveText(
+      formatAmount(route.feeCeilingStroops, 7),
+    );
+    await expect(quoteUnitValues.nth(2).locator("span")).toHaveText("XLM");
+    const typedMinimum = formatAmount(
+      ((BigInt(quoteData.receiveRaw) * 9500n) / 10000n).toString(),
+      target.decimals,
+    );
+    await minimumField.fill(typedMinimum);
+    await app.setViewportSize({ width: 320, height: 1000 });
+    await expect(minimumField).toHaveValue(typedMinimum);
+    expect(
+      await app.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await app.setViewportSize({ width: 1440, height: 1000 });
     await expect(quoteDetails).not.toHaveAttribute("open", "");
     await expect(quote.locator(".quote-route").first()).not.toBeVisible();
     await app.screenshot({
@@ -256,6 +294,7 @@ try {
       ledger: review.preparedLedger,
       assertions: {
         quoteAndReviewShowOnlySelectedWalletOutput: true,
+        quoteSeparatelyLabelsSharesOutputAndFeeUnits: true,
         internalLegsExplicitAndCollapsedInitially: true,
         finalMinimumUsesSelectedToken: true,
         bothLegConditionsRetained: true,

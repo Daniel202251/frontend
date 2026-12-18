@@ -19,6 +19,12 @@ import {
   type SignedAttempt,
   type WalletAdapter,
 } from "@mierkhat/sdk";
+export type ReviewLifecycleStage = "prepare" | "review" | "signing" | "pending";
+export interface ReviewLifecycleEvent {
+  readonly stage: ReviewLifecycleStage;
+  readonly intentHash: string;
+  readonly txHash?: string;
+}
 export interface MierkhatReviewProps {
   deployment: DeploymentBundle;
   wallet: WalletAdapter;
@@ -30,6 +36,7 @@ export interface MierkhatReviewProps {
   lookup: (hash: string) => Promise<Observation>;
   onReceipt: (observation: Observation) => void;
   onStatus: (status: string) => void;
+  onLifecycleChange?: (event: ReviewLifecycleEvent) => void;
   recoveryHeading?: string;
 }
 interface ReviewContext {
@@ -89,6 +96,22 @@ export function MierkhatReview(props: MierkhatReviewProps) {
   }
   const supported = context !== undefined;
   const effectiveStatus = supported ? status : "unavailable";
+  const lifecycleStage: ReviewLifecycleStage | undefined =
+    effectiveStatus === "preparing"
+      ? "prepare"
+      : effectiveStatus === "review"
+        ? "review"
+        : effectiveStatus === "signing"
+          ? "signing"
+          : effectiveStatus === "pending"
+            ? "pending"
+            : undefined;
+  const lifecycleIntentHash = context
+    ? (context.shownReview?.intentHash ?? intentHash(context.shownDraft.intent))
+    : undefined;
+  const lifecycleTxHash = lifecycleStage === "pending" ? pending?.hash : undefined;
+  const onLifecycleChangeRef = useRef(props.onLifecycleChange);
+  onLifecycleChangeRef.current = props.onLifecycleChange;
   useEffect(() => {
     controller.current.setDraft(props.draft);
     setReview(undefined);
@@ -103,6 +126,15 @@ export function MierkhatReview(props: MierkhatReviewProps) {
   useEffect(() => {
     props.onStatus(effectiveStatus);
   }, [effectiveStatus]);
+  useEffect(() => {
+    if (!supported || !lifecycleStage || !lifecycleIntentHash) return;
+    const event: ReviewLifecycleEvent = Object.freeze(
+      lifecycleTxHash
+        ? { stage: lifecycleStage, intentHash: lifecycleIntentHash, txHash: lifecycleTxHash }
+        : { stage: lifecycleStage, intentHash: lifecycleIntentHash },
+    );
+    onLifecycleChangeRef.current?.(event);
+  }, [supported, lifecycleStage, lifecycleIntentHash, lifecycleTxHash]);
   useEffect(() => {
     if (!pending || !supported) return;
     const abort = new AbortController();
