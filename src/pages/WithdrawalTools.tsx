@@ -89,13 +89,19 @@ export function WithdrawalTools({
     </main>
   );
 }
+type NotificationState = "unsupported" | "default" | "denied" | "granted";
+function browserNotificationState(): NotificationState {
+  if (typeof Notification === "undefined") return "unsupported";
+  return Notification.permission;
+}
 export function Alerts() {
   const [rows, setRows] = useState<
       { access: WatchAccess; state?: WatchState; error?: unknown }[]
     >([]),
     [error, setError] = useState<unknown>(),
     [busy, setBusy] = useState(true),
-    [permission, setPermission] = useState(false),
+    [permission, setPermission] = useState<NotificationState>(browserNotificationState),
+    [notificationFailed, setNotificationFailed] = useState(false),
     [permissionBusy, setPermissionBusy] = useState(false),
     [actions, setActions] = useState<Set<string>>(new Set()),
     [confirmRemove, setConfirmRemove] = useState<string | null>(null);
@@ -104,6 +110,11 @@ export function Alerts() {
   async function refresh() {
     if (readFlight.current || actionFlight.current.size) return;
     readFlight.current = true;
+    const state = browserNotificationState();
+    if (mounted.current) {
+      setPermission(state);
+      if (state !== "granted") setNotificationFailed(false);
+    }
     const g = ++generation.current;
     setBusy(true);
     try {
@@ -113,21 +124,12 @@ export function Alerts() {
         catch (error) { return { access: a, error }; }
       }));
       if (!mounted.current || g !== generation.current) return;
-      setRows(prev => {
-        const prevById = new Map(prev.map(r => [r.access.id, r]));
-        return loaded.map(r => {
-          const old = prevById.get(r.access.id);
-          // Preserve last verified state on temporary read failures.
-          if (r.error && old?.state) return { ...r, state: old.state };
-          return r;
-        });
-      });
-      setError(undefined);
-      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      setRows(loaded); setError(undefined);
+      if (state === "granted") {
         for (const r of loaded) for (const n of r.state?.notifications ?? []) {
           if (!n.seen_at && !notified.current.has(n.id)) {
             try { new Notification(t("watch.alert_title"), { tag: n.id }); notified.current.add(n.id); }
-            catch { setPermission(true); }
+            catch { if (mounted.current && g === generation.current) setNotificationFailed(true); }
           }
         }
       }
@@ -168,10 +170,15 @@ export function Alerts() {
     }
   }
   async function enableNotifications() {
-    if (permissionBusy) return;
+    if (permissionBusy || browserNotificationState() === "unsupported") return;
     setPermissionBusy(true);
-    try { setPermission(typeof Notification === "undefined" || await Notification.requestPermission() !== "granted"); }
-    catch { setPermission(true); }
+    try {
+      const result = await Notification.requestPermission();
+      if (!mounted.current) return;
+      setNotificationFailed(false);
+      setPermission(result === "granted" ? "granted" : result === "denied" ? "denied" : "default");
+    }
+    catch { if (mounted.current) setNotificationFailed(true); }
     finally { if (mounted.current) setPermissionBusy(false); }
   }
   function review(row: WatchState["watch"]) {
@@ -183,6 +190,15 @@ export function Alerts() {
         "?epoch=" +
         encodeURIComponent(row.epoch),
     );
+  }
+  function notice(): string {
+    if (notificationFailed) return t("watch.notification_failed");
+    switch (permission) {
+      case "unsupported": return t("watch.notification_unsupported");
+      case "denied": return t("watch.permission_denied");
+      case "granted": return t("watch.notification_enabled");
+      default: return t("watch.permission_note");
+    }
   }
   return (
     <main id="main" className="wrap standard-page tools-page">
@@ -196,17 +212,17 @@ export function Alerts() {
         >
           {t("watch.refresh")}
         </button>
-        <button
-          className="text-button"
-          disabled={permissionBusy}
-          onClick={() => void enableNotifications()}
-        >
-          {t("watch.permission")}
-        </button>
+        {permission === "default" && (
+          <button
+            className="text-button"
+            disabled={permissionBusy}
+            onClick={() => void enableNotifications()}
+          >
+            {t("watch.permission")}
+          </button>
+        )}
       </div>
-      <p className="fine-print">
-        {t(permission ? "watch.notification_failed" : "watch.permission_note")}
-      </p>
+      <p className="fine-print">{notice()}</p>
       <ErrorNotice error={error} />
       {busy && !rows.length && <Busy label={t("watch.loading")} />}
       {!rows.length && !busy && !error && <div className="empty-state"><p>{t("watch.empty")}</p>
