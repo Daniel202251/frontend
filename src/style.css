@@ -58,6 +58,29 @@
   --highlight: #eb4134;
   --focus: #eb4134;
 }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --canvas: #000000;
+    --surface: #000000;
+    --text: #dedede;
+    --muted: #dedede;
+    --ink: #000000;
+    --accent: #eb4134;
+    --paper: #dedede;
+    --soft: #000000;
+    --line: #dedede;
+    --strong-line: #dedede;
+    --error: #eb4134;
+    --error-soft: #000000;
+    --warning: #eb4134;
+    --warning-soft: #000000;
+    --button: #eb4134;
+    --button-text: #000000;
+    --highlight: #eb4134;
+    --focus: #eb4134;
+  }
+}
 * {
   box-sizing: border-box;
 }
@@ -305,6 +328,7 @@ svg {
 }
 .site-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 30px;
@@ -329,9 +353,19 @@ svg {
 }
 .nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 30px;
+  min-width: 0;
+  max-width: 100%;
   font-size: 0.83rem;
+}
+.nav > a,
+.nav-current,
+.theme-trigger {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .nav > a:not(.button) {
   padding: 10px 0;
@@ -368,6 +402,7 @@ svg {
   top: calc(100% + 8px);
   z-index: 40;
   min-width: 170px;
+  max-width: calc(100vw - 32px);
   padding: 6px;
   border: 1px solid var(--strong-line);
   background: var(--surface);
@@ -385,6 +420,14 @@ svg {
   color: var(--text);
   text-align: left;
   font-size: 0.82rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.theme-options button:focus-visible,
+.nav.open a:focus-visible,
+.nav.open button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 .theme-options button:hover,
 .theme-options button:focus-visible,
@@ -1782,6 +1825,14 @@ svg {
   .nav.open {
     display: flex;
     flex-direction: column;
+    max-width: 100%;
+    max-height: calc(100dvh - 88px);
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .nav.open .theme-options {
+    left: 0;
+    right: auto;
   }
   .nav .theme-control {
     padding: 8px 0;

@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ExitController, MierkhatError, bundleSchema, formatAmount, inspectSigned } from "@mierkhat/sdk";
-import { MierkhatReview, type MierkhatReviewProps } from "../../embed/src/index.js";
+import { MierkhatReview, type MierkhatReviewProps, type ReviewLifecycleEvent } from "../../embed/src/index.js";
 import deployments from "../../src/deployments.json";
 import historical from "../fixtures/chain-success.json";
 import { t } from "@mierkhat/copy";
@@ -146,4 +146,44 @@ it("keeps the public hash and signed attempt when recovery storage is blocked",a
   expect(p.submit).toHaveBeenCalledTimes(1);
   expect(vi.mocked(p.submit).mock.calls[0]![0]).toBe(attempt);
   for(let n=0;n<localStorage.length;n++){const key=localStorage.key(n)!;expect(localStorage.getItem(key)).not.toContain(attempt.signedXdr);}
+});
+it("reports read-only prepare, review, signing and pending lifecycle stages without exposing XDR",async()=>{
+  const p=properties();
+  const events: ReviewLifecycleEvent[]=[];
+  let resolvePrepare!: (r: typeof attempt.review)=>void;
+  let resolveSign!: (a: typeof attempt)=>void;
+  vi.mocked(p.prepare).mockImplementationOnce(()=>new Promise(resolve=>{resolvePrepare=resolve;}));
+  vi.spyOn(ExitController.prototype,"signExit").mockImplementationOnce(()=>new Promise(resolve=>{resolveSign=resolve;}));
+  await act(()=>root.render(createElement(MierkhatReview,{...p,onLifecycleChange:(event)=>events.push(event)})));
+  expect(events).toEqual([]);
+  await act(async()=>{button(t("review.refresh")).click();});
+  expect(events).toEqual([{stage:"prepare",intentHash:attempt.review.intentHash}]);
+  expect(Object.isFrozen(events[0])).toBe(true);
+  await act(async()=>{resolvePrepare(attempt.review);});
+  expect(events.map(e=>e.stage)).toEqual(["prepare","review"]);
+  expect(events[1]).toEqual({stage:"review",intentHash:attempt.review.intentHash});
+  expect(Object.isFrozen(events[1])).toBe(true);
+  await act(()=>host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+  await act(async()=>{button(t("action.sign")).click();});
+  expect(events.map(e=>e.stage)).toEqual(["prepare","review","signing"]);
+  expect(events[2]).toEqual({stage:"signing",intentHash:attempt.review.intentHash});
+  await act(async()=>{resolveSign(attempt);});
+  expect(events.map(e=>e.stage)).toEqual(["prepare","review","signing","pending"]);
+  expect(events[3]).toEqual({stage:"pending",intentHash:attempt.review.intentHash,txHash:attempt.txHash});
+  expect(Object.isFrozen(events[3])).toBe(true);
+  for(const event of events){
+    const serialized=JSON.stringify(event);
+    expect(serialized).not.toContain(attempt.signedXdr);
+    expect(serialized).not.toContain(historical.envelopeXdr);
+    expect(serialized).not.toContain("signedXdr");
+    expect(serialized).not.toContain("envelopeXdr");
+  }
+  for(let n=0;n<localStorage.length;n++){const key=localStorage.key(n)!;expect(localStorage.getItem(key)).not.toContain(attempt.signedXdr);}
+});
+it("does not emit lifecycle stages when the deployment profile is untrusted",async()=>{
+  const p=properties(), onLifecycleChange=vi.fn();
+  const untrusted={...bundle,profileHash:bundle.profileHash.slice(0,-1)+(bundle.profileHash.endsWith("0")?"1":"0")};
+  await act(()=>root.render(createElement(MierkhatReview,{...p,deployment:untrusted,onLifecycleChange})));
+  expect(onLifecycleChange).not.toHaveBeenCalled();
+  expect(p.onStatus).toHaveBeenCalledWith("unavailable");
 });
