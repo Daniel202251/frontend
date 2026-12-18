@@ -33,6 +33,8 @@ The guard withdraws and converts internally, deposits into the destination and r
 
 The original withdrawal contract remains deployed unchanged; migrations use separate immutable contracts. Account changes invalidate unsigned reviews. Late wallet approval after invalidation does not submit a transaction. Pending signed bytes use the existing durable recovery pipeline rather than constructing a replacement action.
 
+If a receipt provider is temporarily unavailable, keep the existing `/receipt/<hash>` link and use **Check the transaction** again when the provider recovers. Receipt checks do not request a wallet signature or create a new transaction. A migration review is bound to its source route, profile and owner; changing the account or route requires preparing a new review.
+
 ## Watch conditions
 
 From a withdrawal result, quote or migration quote, choose **Watch these conditions**. Watches are opt-in, expire after seven days and are scheduled for checking about once per minute, subject to provider availability and worker capacity. An in-app notification is created when a complete preflight meets the receiving threshold. Unknown observations do not create notifications or automatically rearm an already met condition.

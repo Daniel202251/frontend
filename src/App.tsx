@@ -26,6 +26,7 @@ import {
 } from "./components/Shared.js";
 import { MigrationReviewPanel } from "./components/MigrationReview.js";
 import { ReviewPanel } from "./components/Review.js";
+import { isCurrentMigrationReview } from "./migration-review.js";
 import { Home } from "./pages/Home.js";
 import { type WalletIdentity } from "./pages/Workspace.js";
 function RouteLoadFailure() {
@@ -381,6 +382,16 @@ function SharedReview({
     if (!review || !bundle || signing) return;
     setSigning(true);
     try {
+      if (
+        !identity ||
+        identity.networkPassphrase !== bundle.networkPassphrase ||
+        (bundle.migration &&
+          !isCurrentMigrationReview(review, bundle, identity.address))
+      ) {
+        setReview(undefined);
+        setConfirmed(false);
+        throw new MierkhatError("ReviewContext", "review.context_changed");
+      }
       const c = controller.current;
       c.setDraft(review.draft);
       verifyReview(

@@ -321,6 +321,7 @@
   "review.share": "Copy a link to this review",
   "review.age": "Prepared using ledger {ledger}",
   "review.new": "Refresh this review",
+  "review.context_changed": "This prepared review no longer matches the connected account or route. Return to the migration page and prepare a new review.",
   "review.exact": "What you will sign",
   "contracts.heading": "The contracts behind this transaction",
   "contracts.body": "Mierkhat uses a fixed vault and swap route. The browser checks the contract addresses and code hashes before signing, and the guard checks them during execution. These are the contracts used by this testnet deployment.",

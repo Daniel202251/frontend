@@ -27,6 +27,7 @@ import { AmountField } from "../components/AmountField.js";
 import { validateAmount } from "../validation.js";
 import { MigrationReviewPanel } from "../components/MigrationReview.js";
 import { WatchButton } from "../components/Watches.js";
+import { isCurrentMigrationReview } from "../migration-review.js";
 import type { WalletIdentity } from "./Workspace.js";
 function validAmount(value: string, decimals: number) {
   try {
@@ -186,14 +187,19 @@ export function Migration({
     setError(undefined);
     const g = generation.current;
     try {
-      const owner = assertOwner(),
-        attempt = await signExit(
-          review,
-          b,
-          wallet,
-          reader,
-          abort.current.signal,
-        );
+      const owner = assertOwner();
+      if (!isCurrentMigrationReview(review, b, owner)) {
+        setReview(undefined);
+        setConfirmed(false);
+        throw new MierkhatError("ReviewContext", "review.context_changed");
+      }
+      const attempt = await signExit(
+        review,
+        b,
+        wallet,
+        reader,
+        abort.current.signal,
+      );
       if (!attempt || g !== generation.current) return;
       const record: RecoveryRecord = {
         environment: "testnet",
