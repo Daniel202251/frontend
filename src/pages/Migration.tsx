@@ -27,6 +27,10 @@ import { AmountField } from "../components/AmountField.js";
 import { validateAmount } from "../validation.js";
 import { MigrationReviewPanel } from "../components/MigrationReview.js";
 import { WatchButton } from "../components/Watches.js";
+import {
+  isMigrationReviewCurrent,
+  migrationQuoteFreshness,
+} from "../migration-freshness.js";
 import type { WalletIdentity } from "./Workspace.js";
 function validAmount(value: string, decimals: number) {
   try {
@@ -52,6 +56,10 @@ export function Migration({
     [minimum, setMinimum] = useState(""),
     [account, setAccount] = useState<AccountState>(),
     [quote, setQuote] = useState<MigrationQuote>(),
+    [quoteUpdatedAt, setQuoteUpdatedAt] = useState<number>(),
+    [quoteRefreshing, setQuoteRefreshing] = useState(false),
+    [quoteUnavailable, setQuoteUnavailable] = useState(false),
+    [now, setNow] = useState(Date.now()),
     [review, setReview] = useState<Review>(),
     [confirmed, setConfirmed] = useState(false),
     [busy, setBusy] = useState(false),
@@ -67,7 +75,38 @@ export function Migration({
     prompt = useRef(false);
   const b = migrationBundles.find((b) => b.epoch === epoch),
     owner = identity?.address;
-  const locked = busy || signing || !!unsent;
+  const locked = busy || quoteRefreshing || signing || !!unsent;
+  const quoteForCurrent =
+    !!quote &&
+    !!owner &&
+    !!b &&
+    identity?.networkPassphrase === b.networkPassphrase &&
+    quote.draft.environment === b.environment &&
+    quote.draft.epoch === b.epoch &&
+    quote.draft.intent.owner === owner &&
+    quote.draft.intent.shares === validAmount(shares, b.shareDecimals);
+  const quoteFreshness = migrationQuoteFreshness(
+    quoteUpdatedAt,
+    now,
+    quoteRefreshing,
+    !quoteUnavailable && quoteForCurrent,
+  );
+  const quoteFresh = quoteFreshness === "current";
+  const reviewCurrent = isMigrationReviewCurrent({
+    review,
+    quote,
+    quoteUpdatedAt,
+    quoteAvailable:
+      !quoteUnavailable && !quoteRefreshing && quoteForCurrent,
+    account,
+    identity,
+    bundle: b,
+    sharesRaw: b ? validAmount(shares, b.shareDecimals) : "",
+    minimumRaw: b?.migration
+      ? validAmount(minimum, b.migration.destinationShareDecimals)
+      : "",
+    now,
+  });
   function invalidate() {
     generation.current++;
     setReview(undefined);
@@ -79,6 +118,9 @@ export function Migration({
     abort.current.abort();
     abort.current = new AbortController();
     setQuote(undefined);
+    setQuoteUpdatedAt(undefined);
+    setQuoteRefreshing(false);
+    setQuoteUnavailable(false);
     setReview(undefined);
     setAccount(undefined);
     setConfirmed(false);
@@ -117,6 +159,55 @@ export function Migration({
       abort.current.abort();
     };
   }, [owner, identity?.networkPassphrase, epoch]);
+  useEffect(() => {
+    if (!quote || !owner || !b || review || busy) return;
+    let active = true,
+      reading = false;
+    const g = generation.current;
+    async function refreshQuote() {
+      if (reading) return;
+      reading = true;
+      setQuoteRefreshing(true);
+      try {
+        const q = await api.migrationQuote(
+          owner!,
+          b!.epoch,
+          quote!.draft.intent.shares,
+          50,
+        );
+        if (!active || g !== generation.current) return;
+        if (
+          q.draft.epoch !== b!.epoch ||
+          q.draft.environment !== b!.environment ||
+          q.draft.intent.owner !== owner ||
+          q.draft.intent.shares !== quote!.draft.intent.shares
+        ) {
+          throw new MierkhatError("QuoteMismatch", "service.unavailable");
+        }
+        setQuote(q);
+        setQuoteUpdatedAt(Date.now());
+        setQuoteUnavailable(false);
+      } catch (e) {
+        if (active && g === generation.current) {
+          setQuoteUnavailable(true);
+          setError(e);
+        }
+      } finally {
+        reading = false;
+        if (active && g === generation.current) setQuoteRefreshing(false);
+      }
+    }
+    const timer = setInterval(() => void refreshQuote(), 15000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [quote?.draft.intent.shares, owner, epoch, review, busy]);
+  useEffect(() => {
+    if (!quote) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [quote]);
   async function work(fn: () => Promise<void>) {
     if (prompt.current) return;
     const g = generation.current;
@@ -137,21 +228,39 @@ export function Migration({
   }
   async function getQuote() {
     invalidate();
-    setQuote(undefined);
+    setQuoteRefreshing(true);
+    setQuoteUnavailable(false);
     await work(async () => {
-      const owner = assertOwner(),
-        g = generation.current,
-        raw = parseAmount(shares, b!.shareDecimals);
-      const q = await api.migrationQuote(owner, b!.epoch, raw, 50);
-      if (g !== generation.current) return;
-      setQuote(q);
-      if (!minimum)
-        setMinimum(
-          formatAmount(
-            q.draft.intent.migration!.min_destination_shares,
-            b!.migration!.destinationShareDecimals,
-          ),
-        );
+      const g = generation.current;
+      try {
+        const owner = assertOwner(),
+          raw = parseAmount(shares, b!.shareDecimals);
+        const q = await api.migrationQuote(owner, b!.epoch, raw, 50);
+        if (g !== generation.current) return;
+        if (
+          q.draft.epoch !== b!.epoch ||
+          q.draft.environment !== b!.environment ||
+          q.draft.intent.owner !== owner ||
+          q.draft.intent.shares !== raw
+        ) {
+          throw new MierkhatError("QuoteMismatch", "service.unavailable");
+        }
+        setQuote(q);
+        setQuoteUpdatedAt(Date.now());
+        setQuoteUnavailable(false);
+        if (!minimum)
+          setMinimum(
+            formatAmount(
+              q.draft.intent.migration!.min_destination_shares,
+              b!.migration!.destinationShareDecimals,
+            ),
+          );
+      } catch (e) {
+        if (g === generation.current) setQuoteUnavailable(true);
+        throw e;
+      } finally {
+        if (g === generation.current) setQuoteRefreshing(false);
+      }
     });
   }
   async function prepare() {
@@ -181,6 +290,13 @@ export function Migration({
   }
   async function sign() {
     if (prompt.current || !review || !b) return;
+    if (!reviewCurrent) {
+      setConfirmed(false);
+      setError(
+        new MierkhatError("ReviewOutdated", "migration.review_not_current"),
+      );
+      return;
+    }
     prompt.current = true;
     setSigning(true);
     setError(undefined);
@@ -226,7 +342,11 @@ export function Migration({
       setSigning(false);
     }
   }
-  const m = b?.migration;
+  const m = b?.migration,
+    quoteTime =
+      quoteUpdatedAt === undefined
+        ? t("common.unknown")
+        : new Date(quoteUpdatedAt).toLocaleTimeString();
   return (
     <main id="main" className="wrap standard-page tools-page migration-page">
       <PageHeading
@@ -300,6 +420,7 @@ export function Migration({
                   <MigrationReviewPanel
                     review={review}
                     bundle={b}
+                    canSign={reviewCurrent}
                     onEdit={invalidate}
                     onSign={() => void sign()}
                     signing={signing}
@@ -327,7 +448,7 @@ export function Migration({
                     >
                       {t("migration.quote")}
                     </button>
-                    {quote && (
+                    {quoteForCurrent && quote && (
                       <div className="migration-quote">
                         <dl className="tool-facts">
                           <div>
@@ -356,6 +477,19 @@ export function Migration({
                             </dd>
                           </div>
                         </dl>
+                        <p className="migration-freshness" role="status">
+                          {quoteFreshness === "refreshing"
+                            ? t("migration.quote_refreshing", {
+                                time: quoteTime,
+                              })
+                            : quoteFreshness === "unavailable"
+                              ? t("migration.quote_unavailable", {
+                                  time: quoteTime,
+                                })
+                              : t("migration.quote_current", {
+                                  time: quoteTime,
+                                })}
+                        </p>
                         <AmountField label={t("migration.minimum")} value={minimum} decimals={m.destinationShareDecimals}
                           unit={t("app.shares_unit")} maximumRaw={quote.destinationSharesRaw} disabled={locked}
                           onChange={value => { invalidate(); setMinimum(value); }} />
@@ -388,7 +522,13 @@ export function Migration({
                         <div className="tool-actions">
                           <button
                             className="button"
-                            disabled={locked || !!validateAmount(minimum, m.destinationShareDecimals, { maximumRaw: quote.destinationSharesRaw }).issue}
+                            disabled={
+                              locked ||
+                              !quoteFresh ||
+                              !!validateAmount(minimum, m.destinationShareDecimals, {
+                                maximumRaw: quote.destinationSharesRaw,
+                              }).issue
+                            }
                             onClick={() => void prepare()}
                           >
                             {t("migration.review")}
