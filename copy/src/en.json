@@ -525,6 +525,7 @@
   "withdrawal.heading": "Withdraw from your vault.",
   "withdrawal.intro": "Choose the vault, the token you want to receive and how much to withdraw. Review the amounts and fee before approving in your wallet.",
   "withdrawal.progress": "Withdrawal progress",
+  "withdrawal.step_active": "Step {step} of {total}: {name}",
   "withdrawal.step_position": "Vault and token",
   "withdrawal.step_amount": "Amount",
   "withdrawal.step_review": "Review",
