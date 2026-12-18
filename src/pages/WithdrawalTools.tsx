@@ -89,34 +89,121 @@ export function WithdrawalTools({
     </main>
   );
 }
+function outcomeCopy(observation: WatchState["watch"]["observation"]): string {
+  switch (observation?.state) {
+    case "met": return t("watch.met");
+    case "unmet": return t("watch.unmet");
+    case "unknown": return t("watch.unknown");
+    default: return t("watch.pending");
+  }
+}
+function WatchDetails({
+  state,
+  bundle,
+  migration,
+}: {
+  state?: WatchState;
+  bundle?: DeploymentBundle;
+  migration: boolean;
+}) {
+  if (!state)
+    return <p className="fine-print">{t("watch.details_unavailable")}</p>;
+  const settlement = bundle?.tokens.find(
+      (token) => token.address === bundle.profile.settlement,
+    ),
+    shareDecimals = bundle?.shareDecimals,
+    thresholdDecimals = migration
+      ? bundle?.migration?.destinationShareDecimals
+      : settlement?.decimals,
+    thresholdUnit = migration ? t("app.shares_unit") : settlement?.symbol,
+    observation = state.watch.observation;
+  return (
+    <>
+      <dl className="review-facts">
+        <div>
+          <dt>{t("watch.vault")}</dt>
+          <dd>{bundle?.vaultName ?? t("watch.value_unknown")}</dd>
+        </div>
+        <div>
+          <dt>{t("watch.route")}</dt>
+          <dd>{t(migration ? "watch.migration" : "watch.exit")}</dd>
+        </div>
+        <div>
+          <dt>{t("watch.shares")}</dt>
+          <dd>
+            {shareDecimals !== undefined
+              ? `${formatAmount(state.watch.shares_raw, shareDecimals)} ${t("app.shares_unit")}`
+              : t("watch.value_unknown")}
+          </dd>
+        </div>
+        <div>
+          <dt>{t("watch.threshold")}</dt>
+          <dd>
+            {thresholdDecimals !== undefined
+              ? [formatAmount(state.watch.minimum_raw, thresholdDecimals), thresholdUnit]
+                  .filter(Boolean).join(" ")
+              : t("watch.value_unknown")}
+          </dd>
+        </div>
+        <div>
+          <dt>{t("watch.movement")}</dt>
+          <dd>{t("withdrawal.preset", { percent: String(state.watch.movement_bps / 100) })}</dd>
+        </div>
+        <div>
+          <dt>{t("watch.outcome")}</dt>
+          <dd>{outcomeCopy(observation)}</dd>
+        </div>
+      </dl>
+      {observation && (
+        <p className="fine-print">
+          {t("watch.checked", { date: new Date(observation.checkedAt).toLocaleString() })}
+        </p>
+      )}
+      {observation?.ledger !== undefined && (
+        <p className="fine-print">
+          {t("watch.ledger", { ledger: observation.ledger })}
+        </p>
+      )}
+      <p className="fine-print">{t("watch.read_only")}</p>
+    </>
+  );
+}
 export function Alerts() {
   const [rows, setRows] = useState<
       { access: WatchAccess; state?: WatchState; error?: unknown }[]
     >([]),
     [error, setError] = useState<unknown>(),
     [busy, setBusy] = useState(true),
-    [permission, setPermission] = useState(false),
+    [permission, setPermission] = useState<NotificationState>(browserNotificationState),
+    [notificationFailed, setNotificationFailed] = useState(false),
     [permissionBusy, setPermissionBusy] = useState(false),
-    [actions, setActions] = useState<Set<string>>(new Set());
+    [actions, setActions] = useState<Set<string>>(new Set()),
+    [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const notified = useRef(new Set<string>()), mounted = useRef(true),
     generation = useRef(0), readFlight = useRef(false), queuedRefresh = useRef(false), actionFlight = useRef(new Set<string>());
   async function refresh() {
     if (readFlight.current || actionFlight.current.size) return;
     readFlight.current = true;
+    const state = browserNotificationState();
+    if (mounted.current) {
+      setPermission(state);
+      if (state !== "granted") setNotificationFailed(false);
+    }
     const g = ++generation.current;
     setBusy(true);
     try {
-      const loaded = await Promise.all(readWatchAccess().map(async a => {
+      const access = readWatchAccess();
+      const loaded = await Promise.all(access.map(async a => {
         try { return { access: a, state: await readWatch(a) }; }
         catch (error) { return { access: a, error }; }
       }));
       if (!mounted.current || g !== generation.current) return;
       setRows(loaded); setError(undefined);
-      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      if (state === "granted") {
         for (const r of loaded) for (const n of r.state?.notifications ?? []) {
           if (!n.seen_at && !notified.current.has(n.id)) {
             try { new Notification(t("watch.alert_title"), { tag: n.id }); notified.current.add(n.id); }
-            catch { setPermission(true); }
+            catch { if (mounted.current && g === generation.current) setNotificationFailed(true); }
           }
         }
       }
@@ -147,6 +234,7 @@ export function Alerts() {
       actionFlight.current.delete(a.id);
       if (mounted.current) {
         setActions(new Set(actionFlight.current)); setBusy(false);
+        setConfirmRemove(current => (current === a.id ? null : current));
         // Wait for any invalidated read before publishing a refreshed list.
         if (completed) {
           if (readFlight.current) queuedRefresh.current = true;
@@ -156,10 +244,15 @@ export function Alerts() {
     }
   }
   async function enableNotifications() {
-    if (permissionBusy) return;
+    if (permissionBusy || browserNotificationState() === "unsupported") return;
     setPermissionBusy(true);
-    try { setPermission(typeof Notification === "undefined" || await Notification.requestPermission() !== "granted"); }
-    catch { setPermission(true); }
+    try {
+      const result = await Notification.requestPermission();
+      if (!mounted.current) return;
+      setNotificationFailed(false);
+      setPermission(result === "granted" ? "granted" : result === "denied" ? "denied" : "default");
+    }
+    catch { if (mounted.current) setNotificationFailed(true); }
     finally { if (mounted.current) setPermissionBusy(false); }
   }
   function review(row: WatchState["watch"]) {
@@ -171,6 +264,15 @@ export function Alerts() {
         "?epoch=" +
         encodeURIComponent(row.epoch),
     );
+  }
+  function notice(): string {
+    if (notificationFailed) return t("watch.notification_failed");
+    switch (permission) {
+      case "unsupported": return t("watch.notification_unsupported");
+      case "denied": return t("watch.permission_denied");
+      case "granted": return t("watch.notification_enabled");
+      default: return t("watch.permission_note");
+    }
   }
   return (
     <main id="main" className="wrap standard-page tools-page">
@@ -184,17 +286,17 @@ export function Alerts() {
         >
           {t("watch.refresh")}
         </button>
-        <button
-          className="text-button"
-          disabled={permissionBusy}
-          onClick={() => void enableNotifications()}
-        >
-          {t("watch.permission")}
-        </button>
+        {permission === "default" && (
+          <button
+            className="text-button"
+            disabled={permissionBusy}
+            onClick={() => void enableNotifications()}
+          >
+            {t("watch.permission")}
+          </button>
+        )}
       </div>
-      <p className="fine-print">
-        {t(permission ? "watch.notification_failed" : "watch.permission_note")}
-      </p>
+      <p className="fine-print">{notice()}</p>
       <ErrorNotice error={error} />
       {busy && !rows.length && <Busy label={t("watch.loading")} />}
       {!rows.length && !busy && !error && <div className="empty-state"><p>{t("watch.empty")}</p>
@@ -213,19 +315,13 @@ export function Alerts() {
             <ErrorNotice error={error} />
             {state && (
               <>
-                <h3>
-                  {t(
-                    ("watch." +
-                      (state.watch.observation?.state ??
-                        "pending")) as "watch.met",
-                  )}
-                </h3>
+                <h3>{outcomeCopy(state.watch.observation)}</h3>
                 <p>{t(m ? "watch.migration" : "watch.exit")}</p>
                 <p>
                   {t("watch.threshold")}:{" "}
                   {decimals !== undefined
                     ? formatAmount(state.watch.minimum_raw, decimals)
-                    : t("common.unknown")}{" "}
+                    : t("watch.value_unknown")}{" "}
                   {m
                     ? t("app.shares_unit")
                     : b?.tokens.find(
@@ -237,15 +333,6 @@ export function Alerts() {
                     date: new Date(state.watch.expires_at).toLocaleString(),
                   })}
                 </p>
-                {state.watch.observation && (
-                  <p className="fine-print">
-                    {t("watch.checked", {
-                      date: new Date(
-                        state.watch.observation.checkedAt,
-                      ).toLocaleString(),
-                    })}
-                  </p>
-                )}
                 <button
                   className="button small"
                   disabled={actions.has(access.id)}
@@ -266,6 +353,14 @@ export function Alerts() {
                     <p>
                       {t("watch.met")} {new Date(n.created_at).toLocaleString()}
                     </p>
+                    <p className="fine-print">
+                      {t("watch.checked", {
+                        date: new Date(n.observation.checkedAt).toLocaleString(),
+                      })}
+                      {typeof n.observation.ledger === "number" && (
+                        <> · {t("readiness.checked", { ledger: n.observation.ledger })}</>
+                      )}
+                    </p>
                     {!n.seen_at && (
                       <button
                         className="text-button"
@@ -281,6 +376,10 @@ export function Alerts() {
                 ))}
               </>
             )}
+            <details className="review-details watch-details">
+              <summary>{t("watch.details")}</summary>
+              <WatchDetails state={state} bundle={b} migration={!!m} />
+            </details>
             <button
               className="text-button"
               disabled={actions.has(access.id)}

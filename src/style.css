@@ -58,6 +58,29 @@
   --highlight: #eb4134;
   --focus: #eb4134;
 }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --canvas: #000000;
+    --surface: #000000;
+    --text: #dedede;
+    --muted: #dedede;
+    --ink: #000000;
+    --accent: #eb4134;
+    --paper: #dedede;
+    --soft: #000000;
+    --line: #dedede;
+    --strong-line: #dedede;
+    --error: #eb4134;
+    --error-soft: #000000;
+    --warning: #eb4134;
+    --warning-soft: #000000;
+    --button: #eb4134;
+    --button-text: #000000;
+    --highlight: #eb4134;
+    --focus: #eb4134;
+  }
+}
 * {
   box-sizing: border-box;
 }
@@ -305,6 +328,7 @@ svg {
 }
 .site-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 30px;
@@ -329,9 +353,19 @@ svg {
 }
 .nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 30px;
+  min-width: 0;
+  max-width: 100%;
   font-size: 0.83rem;
+}
+.nav > a,
+.nav-current,
+.theme-trigger {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .nav > a:not(.button) {
   padding: 10px 0;
@@ -368,6 +402,7 @@ svg {
   top: calc(100% + 8px);
   z-index: 40;
   min-width: 170px;
+  max-width: calc(100vw - 32px);
   padding: 6px;
   border: 1px solid var(--strong-line);
   background: var(--surface);
@@ -385,6 +420,14 @@ svg {
   color: var(--text);
   text-align: left;
   font-size: 0.82rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.theme-options button:focus-visible,
+.nav.open a:focus-visible,
+.nav.open button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 .theme-options button:hover,
 .theme-options button:focus-visible,
@@ -1204,17 +1247,52 @@ svg {
 .quote-route b {
   font-weight: 500;
 }
-.quote-total {
-  background: var(--soft);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.withdrawal-quote-units {
+  margin: 20px 0;
   padding: 18px 20px;
-  gap: 20px;
-  font-size: 0.8rem;
+  border: 1px solid var(--line);
 }
-.quote-total strong {
-  font-size: 1rem;
+.withdrawal-quote-units h4 {
+  margin: 0 0 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.withdrawal-quote-units dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+.withdrawal-quote-units dl > div {
+  min-width: 0;
+}
+.withdrawal-quote-units dt {
+  margin-bottom: 7px;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.withdrawal-quote-units dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.withdrawal-quote-units dd strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.withdrawal-quote-units dd span {
+  font-size: 0.72rem;
+}
+.withdrawal-quote-units > p {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.5;
 }
 .minimum-field > div {
   background: var(--accent);
@@ -1292,6 +1370,43 @@ svg {
   font-size: 0.75rem;
   font-weight: 450;
   letter-spacing: 0;
+}
+.review-comparison {
+  margin: 0 0 28px;
+  border: 1px solid var(--line);
+  padding: 18px;
+}
+.review-comparison h3 {
+  margin: 0 0 12px;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+.review-comparison dl {
+  margin: 0;
+}
+.review-comparison dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.review-comparison dl > div:last-child {
+  border-bottom: 0;
+}
+.review-comparison dt {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+.review-comparison dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.review-comparison .fine-print {
+  margin-bottom: 0;
 }
 .review-facts {
   margin: 0;
@@ -1396,6 +1511,10 @@ svg {
 .storage-recovery .identity {
   width: 100%;
 }
+.recovery-status {
+  width: 100%;
+  margin: 0;
+}
 .hash-search {
   background: var(--accent);
   color: #000000;
@@ -1447,18 +1566,29 @@ svg {
 .activity-controls select {
   font-size: 0.8rem;
 }
+.activity-copy-status {
+  margin: 0 0 12px;
+  font-size: 0.78rem;
+}
 .activity-list {
   border-top: 1px solid var(--strong-line);
 }
 .activity-row {
   display: flex;
   align-items: center;
-  gap: 25px;
+  gap: 16px;
   border-bottom: 1px solid var(--line);
   padding: 24px 10px;
 }
 .activity-row:hover {
   background: var(--soft);
+}
+.activity-link {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  flex: 1;
+  min-width: 0;
 }
 .activity-icon {
   display: flex;
@@ -1468,12 +1598,17 @@ svg {
   height: 40px;
   background: var(--soft);
   border: 1px solid var(--line);
+  flex-shrink: 0;
 }
-.activity-row > div {
+.activity-row > div,
+.activity-link > div {
   display: flex;
   flex-direction: column;
   gap: 8px;
   font-size: 0.85rem;
+}
+.activity-copy {
+  flex-shrink: 0;
 }
 .activity-row code {
   font-size: 0.73rem;
@@ -1743,9 +1878,6 @@ svg {
   .quote-heading > span {
     font-size: 0.6rem;
   }
-  .quote-total strong {
-    font-size: 0.88rem;
-  }
   .identity {
     grid-template-columns: 1fr;
   }
@@ -1782,6 +1914,14 @@ svg {
   .nav.open {
     display: flex;
     flex-direction: column;
+    max-width: 100%;
+    max-height: calc(100dvh - 88px);
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .nav.open .theme-options {
+    left: 0;
+    right: auto;
   }
   .nav .theme-control {
     padding: 8px 0;
@@ -2383,14 +2523,6 @@ svg {
     font-size: 0.68rem;
     gap: 5px;
   }
-  .quote-total {
-    padding: 15px 12px;
-    font-size: 0.67rem;
-    gap: 10px;
-  }
-  .quote-total strong {
-    font-size: 0.78rem;
-  }
   .review-panel {
     padding: 23px 18px;
   }
@@ -2989,6 +3121,12 @@ details[open] > :not(summary) {
 .migration-quote {
   margin-top: 24px;
 }
+.migration-freshness {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
 @media (max-width: 600px) {
   .tool-facts > div {
     display: block;
@@ -3102,6 +3240,26 @@ details[open] > :not(summary) {
   margin: 24px 0 4px;
 }
 @media (max-width: 600px) {
+  .withdrawal-quote-units {
+    padding: 15px;
+  }
+  .withdrawal-quote-units dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .withdrawal-quote-units dl > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 14px;
+  }
+  .withdrawal-quote-units dt {
+    margin: 0;
+  }
+  .withdrawal-quote-units dd {
+    justify-content: flex-end;
+    text-align: right;
+  }
   .redemption-output {
     padding: 15px;
   }

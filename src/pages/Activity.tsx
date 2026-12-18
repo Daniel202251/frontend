@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   Check,
   Clock,
+  Copy,
   Download,
   ExternalLink,
+  Pause,
+  Play,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -16,7 +19,6 @@ import {
   readPendingRecords,
   rememberPending,
   rememberObservation,
-  watchExit,
   type DeploymentBundle,
   type Observation,
   type RecoveryRecord,
@@ -38,18 +40,61 @@ function records(): RecoveryRecord[] {
     return [];
   }
 }
+export type ReceiptVerificationKind =
+  | "decoded"
+  | "confirmed_no_metadata"
+  | "unconfirmed";
+
+export function classifyReceiptVerification(
+  observation: Observation | undefined,
+  hasVerifiedReceipt: boolean,
+): ReceiptVerificationKind {
+  if (observation?.state === "succeeded" && hasVerifiedReceipt) {
+    return "decoded";
+  }
+  if (
+    observation?.state === "succeeded" ||
+    observation?.state === "failed" ||
+    observation?.rawStatus === "SUCCESS_AWAITING_RECEIPT"
+  ) {
+    return "confirmed_no_metadata";
+  }
+  return "unconfirmed";
+}
+
+function isTerminalObservation(observation: Observation | undefined): boolean {
+  return observation?.state === "succeeded" || observation?.state === "failed";
+}
+
 export function Activity() {
   const [items, setItems] = useState(records),
     [filter, setFilter] = useState("all"),
+    [kindFilter, setKindFilter] = useState("all"),
     [hash, setHash] = useState(""),
-    [invalid, setInvalid] = useState(false);
+    [invalid, setInvalid] = useState(false),
+    [copyFeedback, setCopyFeedback] = useState<{
+      hash: string;
+      ok: boolean;
+    }>();
   useEffect(() => {
     const timer = setInterval(() => setItems(records()), 3000);
     return () => clearInterval(timer);
   }, []);
+  async function copyHash(targetHash: string) {
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard unavailable");
+      }
+      await navigator.clipboard.writeText(targetHash);
+      setCopyFeedback({ hash: targetHash, ok: true });
+    } catch {
+      setCopyFeedback({ hash: targetHash, ok: false });
+    }
+  }
   const filtered = items.filter(
     (r) =>
-      filter === "all" || (filter === "pending" ? !r.terminal : !!r.terminal),
+      (filter === "all" || (filter === "pending" ? !r.terminal : !!r.terminal)) &&
+      (kindFilter === "all" || (r.kind ?? "unknown") === kindFilter),
   );
   return (
     <main id="main" className="wrap standard-page">
@@ -106,44 +151,89 @@ export function Activity() {
             <option value="terminal">{t("activity.terminal")}</option>
           </select>
         </label>
+        <label>
+          <span className="sr-only">Transaction kind</span>
+          <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}>
+            <option value="all">All kinds</option>
+            <option value="exit">Withdrawals</option>
+            <option value="migration">Migrations</option>
+            <option value="setup">Setup</option>
+            <option value="unknown">Unknown kind</option>
+          </select>
+        </label>
       </div>
+      {copyFeedback && (
+        <p
+          className={
+            copyFeedback.ok
+              ? "fine-print activity-copy-status"
+              : "field-error activity-copy-status"
+          }
+          role={copyFeedback.ok ? "status" : "alert"}
+          aria-live={copyFeedback.ok ? "polite" : "assertive"}
+        >
+          {t(
+            copyFeedback.ok
+              ? "activity.hash_copied"
+              : "activity.hash_copy_failed",
+            { hash: shorten(copyFeedback.hash) },
+          )}
+        </p>
+      )}
       <div className="activity-list">
         {filtered.length ? (
           filtered.map((r) => (
-            <a
-              href={"/receipt/" + r.hash}
-              key={r.hash}
-              className="activity-row"
-            >
-              <span
-                className={"activity-icon " + (r.terminal ? "terminal" : "")}
-              >
-                {r.state === "succeeded" ? (
-                  <Check {...icon} />
-                ) : (
-                  <Clock {...icon} />
-                )}
-              </span>
-              <div>
-                <strong>
-                  {r.kind
-                    ? t(("activity.kind_" + r.kind) as CopyKey)
-                    : t("receipt.hash")}
-                </strong>
-                <code>{shorten(r.hash)}</code>
-              </div>
-              <div className="activity-state">
-                <span>
-                  {t(
-                    ("activity." +
-                      (r.state ?? "recorded") +
-                      "_state") as CopyKey,
+            <div key={r.hash} className="activity-row">
+              <a href={"/receipt/" + r.hash} className="activity-link">
+                <span
+                  className={"activity-icon " + (r.terminal ? "terminal" : "")}
+                >
+                  {r.state === "succeeded" ? (
+                    <Check {...icon} />
+                  ) : (
+                    <Clock {...icon} />
                   )}
                 </span>
-                <small>{new Date(r.createdAt).toLocaleString()}</small>
-              </div>
-              <ArrowUpRight {...icon} />
-            </a>
+                <div className="activity-meta">
+                  <strong>
+                    {r.kind
+                      ? t(("activity.kind_" + r.kind) as CopyKey)
+                      : t("receipt.hash")}
+                  </strong>
+                  <code>{shorten(r.hash)}</code>
+                </div>
+                <div className="activity-state">
+                  <span>
+                    {t(
+                      ("activity." +
+                        (r.state ?? "recorded") +
+                        "_state") as CopyKey,
+                    )}
+                  </span>
+                  <small>{new Date(r.createdAt).toLocaleString()}</small>
+                </div>
+                <ArrowUpRight {...icon} />
+              </a>
+              <button
+                type="button"
+                className="text-button activity-copy"
+                aria-label={t("activity.copy_hash", { hash: shorten(r.hash) })}
+                onClick={() => void copyHash(r.hash)}
+              >
+                {copyFeedback?.hash === r.hash && copyFeedback.ok ? (
+                  <Check {...icon} />
+                ) : (
+                  <Copy {...icon} />
+                )}
+                <span>
+                  {t(
+                    copyFeedback?.hash === r.hash && copyFeedback.ok
+                      ? "details.copied"
+                      : "details.copy",
+                  )}
+                </span>
+              </button>
+            </div>
           ))
         ) : (
           <div className="empty-state">
@@ -162,15 +252,21 @@ export function Activity() {
 export function ReceiptPage({
   hash,
   bundle: initialBundle,
+  autoRefreshIntervalMs = 3000,
 }: {
   hash: string;
   bundle: DeploymentBundle;
+  autoRefreshIntervalMs?: number;
 }) {
   const [observation, setObservation] = useState<Observation>(),
     [checking, setChecking] = useState(true),
     [saved, setSaved] = useState(true),
     [copied, setCopied] = useState(false),
-    [error, setError] = useState<unknown>();
+    [autoRefresh, setAutoRefresh] = useState(true),
+    [error, setError] = useState<unknown>(),
+    inFlight = useRef(false),
+    terminalRef = useRef(false),
+    mountedRef = useRef(true);
   const valid = hashSchema.safeParse(hash).success;
   const [record] = useState<RecoveryRecord>(
     () =>
@@ -190,55 +286,80 @@ export function ReceiptPage({
       (b) => b.epoch === record.epoch && b.environment === record.environment,
     ) ??
     initialBundle;
+  const terminal = isTerminalObservation(observation);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   useEffect(() => {
     if (!valid) return;
+    terminalRef.current = false;
     try {
       setSaved(rememberPending(record, localStorage));
     } catch {
       setSaved(false);
     }
-    const abort = new AbortController();
-    void (async () => {
-      try {
-      for await (const o of watchExit(
-        hash,
-        () => api.status(hash),
-        abort.signal,
-      )) {
-        setChecking(false);
-        setObservation((prior) =>
-          prior && (prior.state === "succeeded" || prior.state === "failed")
-            ? prior
-            : o,
-        );
-        try {
-          rememberObservation(record, o, localStorage);
-        } catch {}
-      }
-      } catch (e) {
-        if (!abort.signal.aborted) { setError(e); setChecking(false); }
-      }
-    })();
-    return () => abort.abort();
-  }, [hash]);
-  async function refresh() {
+  }, [hash, valid, record]);
+  const fetchStatus = useCallback(async (): Promise<Observation | undefined> => {
+    if (!valid || inFlight.current) return undefined;
+    inFlight.current = true;
     setChecking(true);
     setError(undefined);
     try {
       const o = await api.status(hash);
-      setObservation((prior) =>
-        prior && (prior.state === "succeeded" || prior.state === "failed")
-          ? prior
-          : o,
-      );
+      if (!mountedRef.current) return undefined;
+      let resolved: Observation = o;
+      setObservation((prior) => {
+        resolved = isTerminalObservation(prior) ? prior! : o;
+        return resolved;
+      });
+      if (isTerminalObservation(resolved)) {
+        terminalRef.current = true;
+      }
       try {
-        rememberObservation(record, o, localStorage);
+        rememberObservation(record, resolved, localStorage);
       } catch {}
+      return resolved;
     } catch (e) {
-      setError(e);
+      if (mountedRef.current) {
+        setError(e);
+      }
+      return undefined;
     } finally {
-      setChecking(false);
+      inFlight.current = false;
+      if (mountedRef.current) {
+        setChecking(false);
+      }
     }
+  }, [hash, valid, record]);
+  useEffect(() => {
+    if (!valid || !autoRefresh || terminal) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const poll = async () => {
+      if (cancelled || terminalRef.current) return;
+      if (!inFlight.current) {
+        const latest = await fetchStatus();
+        if (cancelled || terminalRef.current || isTerminalObservation(latest)) {
+          return;
+        }
+      }
+      if (!cancelled && !terminalRef.current) {
+        timer = setTimeout(() => {
+          void poll();
+        }, autoRefreshIntervalMs);
+      }
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [valid, autoRefresh, terminal, fetchStatus, autoRefreshIntervalMs]);
+  async function refresh() {
+    await fetchStatus();
   }
   if (!valid)
     return (
@@ -255,6 +376,13 @@ export function ReceiptPage({
       observation?.receipt?.profileHash === bundle.profileHash
         ? observation.receipt
         : undefined,
+    verification = classifyReceiptVerification(observation, Boolean(receipt)),
+    verificationCopyKey: CopyKey =
+      verification === "decoded"
+        ? "receipt.verification_decoded"
+        : verification === "confirmed_no_metadata"
+          ? "receipt.verification_confirmed_no_metadata"
+          : "receipt.verification_unconfirmed",
     token = bundle.tokens.find((t) => t.address === bundle.profile.settlement)!;
   function download() {
     const data = {
@@ -326,6 +454,11 @@ export function ReceiptPage({
           )}
         </p>
       </div>
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {observation
+          ? t(("activity." + observation.state + "_state") as CopyKey)
+          : t("receipt.checking_service")}
+      </p>
       {receipt && (
         <section className="receipt-outcome">
           <div>
@@ -368,6 +501,10 @@ export function ReceiptPage({
                 : t("receipt.checking_service")}
             </dd>
           </div>
+          <div>
+            <dt>{t("receipt.verification_label")}</dt>
+            <dd data-verification={verification}>{t(verificationCopyKey)}</dd>
+          </div>
           {observation?.ledger && (
             <div>
               <dt>{t("receipt.ledger")}</dt>
@@ -399,8 +536,18 @@ export function ReceiptPage({
         <p className="fine-print">
           {t(saved ? "receipt.saved" : "pending.storage_unavailable")}
         </p>
+        <p className="fine-print" role="status" aria-live="polite">
+          {t(
+            terminal
+              ? "receipt.auto_refresh_stopped"
+              : autoRefresh
+                ? "receipt.auto_refresh_active"
+                : "receipt.auto_refresh_paused",
+          )}
+        </p>
         <div className="action-buttons">
           <button
+            type="button"
             className="button secondary"
             onClick={() => void refresh()}
             disabled={checking}
@@ -414,6 +561,21 @@ export function ReceiptPage({
               </>
             )}
           </button>
+          {!terminal && (
+            <button
+              type="button"
+              className="text-button"
+              aria-pressed={!autoRefresh}
+              onClick={() => setAutoRefresh((active) => !active)}
+            >
+              {autoRefresh ? <Pause {...icon} /> : <Play {...icon} />}
+              {t(
+                autoRefresh
+                  ? "receipt.pause_refresh"
+                  : "receipt.resume_refresh",
+              )}
+            </button>
+          )}
           <button
             className="text-button"
             onClick={async () => {

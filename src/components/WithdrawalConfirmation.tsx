@@ -7,6 +7,7 @@ import {
 } from "@mierkhat/sdk";
 import { t } from "../copy.js";
 import { Busy, icon } from "./Shared.js";
+import { ReviewSummary } from "./Review.js";
 
 export function WithdrawalConfirmation({
   review,
@@ -51,6 +52,12 @@ export function WithdrawalConfirmation({
       <p>
         {t(signing ? "withdrawal.wallet_waiting" : "withdrawal.wallet_intro")}
       </p>
+      <ReviewSummary
+        quoteEstimateRaw={review.expectedReceiveRaw}
+        signedMinimumRaw={review.draft.intent.min_receive}
+        decimals={token.decimals}
+        token={token.symbol}
+      />
       <dl className="review-facts">
         <div>
           <dt>{t("withdrawal.from")}</dt>

@@ -9,6 +9,7 @@ import { Identity } from "./Shared.js";
 export function MigrationReviewPanel({
   review,
   bundle,
+  canSign,
   onEdit,
   onSign,
   signing,
@@ -17,6 +18,7 @@ export function MigrationReviewPanel({
 }: {
   review: Review;
   bundle: DeploymentBundle;
+  canSign: boolean;
   onEdit: () => void;
   onSign: () => void;
   signing: boolean;
@@ -148,11 +150,14 @@ export function MigrationReviewPanel({
         <Identity label={t("action.recipient")} value={i.owner} />
       </details>
       {stale && <p role="status">{t("review.expired")}</p>}
+      {!canSign && !stale && (
+        <p role="status">{t("migration.review_not_current")}</p>
+      )}
       <label className="check-field">
         <input
           type="checkbox"
           checked={confirmed}
-          disabled={signing}
+          disabled={signing || !canSign || stale}
           onChange={onConfirm}
         />
         <span>{t("migration.confirm")}</span>
@@ -160,7 +165,7 @@ export function MigrationReviewPanel({
       <div className="tool-actions">
         <button
           className="button"
-          disabled={!confirmed || signing || stale}
+          disabled={!confirmed || signing || stale || !canSign}
           onClick={onSign}
         >
           {t(signing ? "migration.signing" : "migration.sign")}

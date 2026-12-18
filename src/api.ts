@@ -31,6 +31,27 @@ export const bundles = knownDeployments.filter(
 export const reader = new rpc.Server("https://soroban-testnet.stellar.org", {
   timeout: 12000,
 });
+export interface ApiError extends MierkhatError {
+  retryAfterSeconds?: number;
+}
+function parseRetryAfter(value: string | null): number | undefined {
+  const hint = value?.trim();
+  if (!hint) return;
+  if (/^\d+$/.test(hint)) {
+    const seconds = Number(hint);
+    return Number.isSafeInteger(seconds) && seconds > 0
+      ? seconds
+      : undefined;
+  }
+  const timestamp = Date.parse(hint);
+  if (
+    !Number.isFinite(timestamp) ||
+    new Date(timestamp).toUTCString() !== hint
+  )
+    return;
+  const seconds = Math.ceil((timestamp - Date.now()) / 1000);
+  return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined;
+}
 export async function request<T>(
   path: string,
   body?: unknown,
@@ -43,15 +64,35 @@ export async function request<T>(
     signal: AbortSignal.timeout(45000),
   });
   if (!r.ok) {
-    let e: { code?: string; copyKey?: string; retryable?: boolean } = {};
+    let code: string | undefined;
+    let copyKey: string | undefined;
+    let retryable = false;
     try {
-      e = await r.json();
+      const body: unknown = await r.json();
+      if (typeof body === "object" && body !== null) {
+        const error = body as Record<string, unknown>;
+        code = typeof error.code === "string" ? error.code : undefined;
+        copyKey =
+          typeof error.copyKey === "string" ? error.copyKey : undefined;
+        retryable = error.retryable === true;
+      }
     } catch {}
-    throw new MierkhatError(
-      e.code ?? "Unavailable",
-      r.status === 402 ? "service.host_paused" : r.status === 429 ? "service.rate_limited" : e.copyKey ?? "service.unavailable",
-      e.retryable === true || r.status >= 500 || r.status === 429,
+    const canRetry = retryable || r.status >= 500 || r.status === 429;
+    const error: ApiError = new MierkhatError(
+      code ?? "Unavailable",
+      r.status === 402
+        ? "service.host_paused"
+        : r.status === 429
+          ? "service.rate_limited"
+          : copyKey ?? "service.unavailable",
+      canRetry,
     );
+    const retryAfterSeconds = canRetry
+      ? parseRetryAfter(r.headers.get("Retry-After"))
+      : undefined;
+    if (retryAfterSeconds !== undefined)
+      Object.assign(error, { retryAfterSeconds });
+    throw error;
   }
   return r.json() as Promise<T>;
 }
@@ -130,14 +171,19 @@ export const api = {
       return await request<Observation>(
         `/transactions/${hash}?environment=${environment}`,
       );
-    } catch {
-      const b = knownDeployments.find((b) => b.environment === environment);
-      if (!b) throw new MierkhatError("Environment", "network.wrong");
-      return decodeKnownReceipt(
-        reader,
-        knownDeployments.filter((b) => b.environment === environment),
-        hash,
-      );
+    } catch (e) {
+      if (!(e instanceof MierkhatError) || !e.retryable) throw e;
     }
+    const b = knownDeployments.find((b) => b.environment === environment);
+    if (!b) throw new MierkhatError("Environment", "network.wrong");
+    const fallback = await decodeKnownReceipt(
+      reader,
+      knownDeployments.filter((b) => b.environment === environment),
+      hash,
+    );
+    return {
+      ...fallback,
+      provider: fallback.provider ?? reader.serverURL.toString().replace(/\/$/, ""),
+    };
   },
 };

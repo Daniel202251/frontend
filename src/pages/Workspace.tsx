@@ -60,7 +60,9 @@ import { WatchButton } from "../components/Watches.js";
 import { RedemptionOutput } from "../components/RedemptionOutput.js";
 import { WithdrawalProgress } from "../components/WithdrawalProgress.js";
 import { WithdrawalConfirmation } from "../components/WithdrawalConfirmation.js";
-import { sharePreset, remainingPosition } from "../withdrawal.js";
+import { minimumAfterQuote, sharePreset, remainingPosition } from "../withdrawal.js";
+import { hasUnsavedUnsignedWithdrawal } from "../draftGuard.js";
+import { useDraftGuard } from "../useDraftGuard.js";
 export interface WalletIdentity {
   address: string;
   networkPassphrase: string;
@@ -117,6 +119,7 @@ export function Workspace({
       bundle.profile.assets.map(() => ""),
     ),
     [minimum, setMinimum] = useState(""),
+    [minimumEdited, setMinimumEdited] = useState(false),
     [movement, setMovement] = useState("50"),
     [quote, setQuote] = useState<ExitQuote>(),
     [review, setReview] = useState<Review>(),
@@ -146,6 +149,20 @@ export function Workspace({
   const generation = useRef(0),
     controller = useRef(new ExitController()),
     prompt = useRef(false);
+  const allowReceiptNavigation = useDraftGuard(
+    hasUnsavedUnsignedWithdrawal({
+      mode,
+      shares,
+      target,
+      minimum,
+      minimumEdited,
+      quote,
+      review,
+      setup,
+      unsent,
+      signing,
+    }),
+  );
   useEffect(() => {
     onLockChange?.(busy || signing || !!unsent);
   }, [busy, signing, unsent, onLockChange]);
@@ -194,9 +211,12 @@ export function Workspace({
       const pending = records.find(
         (r) => !r.terminal && !!r.kind && (!r.owner || r.owner === owner),
       );
-      if (pending) location.replace("/receipt/" + pending.hash);
+      if (pending) {
+        allowReceiptNavigation();
+        location.replace("/receipt/" + pending.hash);
+      }
     } catch {}
-  }, []);
+  }, [allowReceiptNavigation]);
   useEffect(() => {
     try {
       const d = JSON.parse(
@@ -214,6 +234,7 @@ export function Workspace({
           minimumRaw: d.minimum_raw,
         };
         setMinimum(formatAmount(d.minimum_raw, settlement.decimals));
+        setMinimumEdited(true);
         setStep(1);
         if ([10, 50, 100].includes(d.movement_bps))
           setMovement(String(d.movement_bps));
@@ -229,10 +250,16 @@ export function Workspace({
     setConfirmed(false);
     setError(undefined);
   }
+
+  function resetQuoteState() {
+    setQuote(undefined);
+    setMinimumEdited(false);
+    watched.current = undefined;
+  }
   function changeMode(v: "exit" | "deposit") {
     invalidate();
     onModeChange(v);
-    setQuote(undefined);
+    resetQuoteState();
     setStep(0);
   }
   async function work(fn: () => Promise<void>) {
@@ -305,20 +332,28 @@ export function Workspace({
         q = await api.quote(owner, raw, bundle.epoch);
       if (g !== generation.current) return;
       setQuote(q);
+      const watchedMinimum =
+        watched.current?.sharesRaw === raw ? watched.current.minimumRaw : undefined;
+      if (watchedMinimum !== undefined) {
+        setMinimum(formatAmount(watchedMinimum, settlement.decimals));
+        setMinimumEdited(true);
+        return;
+      }
       setMinimum(
-        formatAmount(
-          watched.current?.sharesRaw === raw
-            ? watched.current.minimumRaw
-            : (BigInt(q.receiveRaw) * (10000n - BigInt(movement))) / 10000n +
-                "",
-          settlement.decimals,
-        ),
+        minimumAfterQuote({
+          receiveRaw: q.receiveRaw,
+          movementBps: movement,
+          decimals: settlement.decimals,
+          minimum,
+          minimumEdited,
+          watchedMinimum,
+        }),
       );
     });
   }
   async function getTargetPlan() {
     invalidate();
-    setQuote(undefined);
+    resetQuoteState();
     await work(async () => {
       const owner = assertAccount(),
         g = generation.current;
@@ -328,6 +363,7 @@ export function Workspace({
       setShares(formatAmount(plan.quote.sharesRaw, bundle.shareDecimals));
       setQuote(plan.quote);
       setMinimum(formatAmount(raw, settlement.decimals));
+      setMinimumEdited(true);
     });
   }
   async function prepare() {
@@ -439,6 +475,7 @@ export function Workspace({
     }
     try {
       await send();
+      allowReceiptNavigation();
       location.assign("/receipt/" + hash);
     } catch {
       setUnsent({ hash, send, record, saved: true });
@@ -522,6 +559,7 @@ export function Workspace({
       try {
         rememberPending(record, localStorage);
       } catch {}
+      allowReceiptNavigation();
       location.assign("/receipt/" + r.hash);
     });
   }
@@ -731,6 +769,7 @@ export function Workspace({
                 saved={unsent.saved}
                 retry={async () => {
                   await unsent.send();
+                  allowReceiptNavigation();
                   location.assign("/receipt/" + unsent.hash);
                 }}
               />
@@ -965,7 +1004,7 @@ export function Workspace({
                           disabled={busy}
                           onChange={(e) => {
                             invalidate();
-                            setQuote(undefined);
+                            resetQuoteState();
                             setSizeMode(e.target.value as "shares" | "target");
                           }}
                         >
@@ -978,14 +1017,14 @@ export function Workspace({
                           <AmountField
                             label={t("action.shares")}
                             value={shares}
-                            onChange={value => { invalidate(); setShares(value); setQuote(undefined); }}
+                            onChange={value => { invalidate(); setShares(value); resetQuoteState(); }}
                             decimals={bundle.shareDecimals}
                             unit={t("app.shares_unit")}
                             disabled={!ready || busy}
                             balanceRaw={account?.sharesRaw}
                             hint={t("action.available") + " " + (account?.sharesRaw ? formatAmount(account.sharesRaw, bundle.shareDecimals) : t("common.unknown"))}
                             action={<button type="button" className="text-button" disabled={!ready || busy || account?.sharesRaw === "0"} onClick={() => {
-                              invalidate(); setQuote(undefined); setShares(formatAmount(account!.sharesRaw!, bundle.shareDecimals));
+                              invalidate(); resetQuoteState(); setShares(formatAmount(account!.sharesRaw!, bundle.shareDecimals));
                             }}>{t("action.max")}</button>}
                           />
                           <div
@@ -1005,7 +1044,7 @@ export function Workspace({
                                 }
                                 onClick={() => {
                                   invalidate();
-                                  setQuote(undefined);
+                                  resetQuoteState();
                                   setShares(
                                     sharePreset(
                                       account!.sharesRaw!,
@@ -1042,7 +1081,7 @@ export function Workspace({
                         <>
                           <p>{t("plan.intro")}</p>
                           <AmountField label={t("plan.target")} value={target}
-                            onChange={value => { invalidate(); setQuote(undefined); setTarget(value); }}
+                            onChange={value => { invalidate(); resetQuoteState(); setTarget(value); }}
                             decimals={settlement.decimals} unit={settlement.symbol} disabled={!ready || busy}
                           />
                         </>
@@ -1056,7 +1095,7 @@ export function Workspace({
                             disabled={busy}
                             onChange={(e) => {
                               invalidate();
-                              setQuote(undefined);
+                              resetQuoteState();
                               setMovement(e.target.value);
                             }}
                           >
@@ -1115,6 +1154,13 @@ export function Workspace({
                             </span>
                           </div>
                           <RedemptionOutput bundle={bundle} />
+                          <WithdrawalQuoteUnits
+                            quote={quote}
+                            shareDecimals={bundle.shareDecimals}
+                            feeCeilingStroops={bundle.feeCeilingStroops}
+                            outputDecimals={settlement.decimals}
+                            outputSymbol={settlement.symbol}
+                          />
                           <details className="internal-quote-details">
                             <summary>
                               {t("redemption.internal_details")}
@@ -1169,25 +1215,11 @@ export function Workspace({
                               );
                             })}
                           </details>
-                          <div className="quote-total">
-                            <span>
-                              {t("redemption.estimated_wallet", {
-                                token: settlement.symbol,
-                              })}
-                            </span>
-                            <strong>
-                              {formatAmount(
-                                quote.receiveRaw,
-                                settlement.decimals,
-                              )}{" "}
-                              {settlement.symbol}
-                            </strong>
-                          </div>
                           <p className="fine-print">
                             {t("withdrawal.quote_note")}
                           </p>
                           <AmountField label={t("action.minimum")} value={minimum}
-                            onChange={value => { invalidate(); setMinimum(value); }}
+                            onChange={value => { invalidate(); setMinimum(value); setMinimumEdited(true); watched.current = undefined; }}
                             decimals={settlement.decimals} unit={settlement.symbol}
                             maximumRaw={quote.receiveRaw} disabled={busy || sizeMode === "target"}
                             hint={t("exit.minimum_note")}
@@ -1253,7 +1285,7 @@ export function Workspace({
                       bundle={bundle}
                       onUse={(raw) => {
                         invalidate();
-                        setQuote(undefined);
+                        resetQuoteState();
                         setSizeMode("shares");
                         setShares(formatAmount(raw, bundle.shareDecimals));
                       }}
