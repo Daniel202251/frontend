@@ -886,7 +886,13 @@ export function Workspace({
               </>
             ) : mode === "exit" && step === 0 ? (
               <>
-                <section className="withdrawal-selection-next">
+                <section
+                  id={editorId}
+                  role="tabpanel"
+                  aria-labelledby={editorId + "-exit"}
+                  tabIndex={0}
+                >
+                  <section className="withdrawal-selection-next">
                   <p>{t("withdrawal.selection_intro")}</p>
                   {!account && <Busy label={t("withdrawal.checking_wallet")} />}
                   {account && !trusted && (
@@ -952,11 +958,11 @@ export function Workspace({
                     </button>
                   </details>
                 </details>
+                </section>
               </>
             ) : (
               <>
                 <section
-                  key={mode}
                   className="action-editor"
                   id={editorId}
                   role={mode === "exit" ? "region" : "tabpanel"}

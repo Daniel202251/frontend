@@ -56,6 +56,7 @@ export function PositionsWorkspace({
     [],
   );
   const focusAfterChange = useRef<string | undefined>(undefined);
+  const autoSelected = useRef(false);
   const lockedRef = useRef(false);
   const onLockChange = useCallback((value: boolean) => {
     lockedRef.current = value;
@@ -133,14 +134,19 @@ export function PositionsWorkspace({
     (p) => p.vault === bundle.profile.vault.address,
   );
   useEffect(() => {
+    if (mode !== "exit") {
+      autoSelected.current = false;
+      return;
+    }
     if (
-      mode !== "exit" ||
+      autoSelected.current ||
       locked ||
       !positions ||
       held ||
       !positions.positions.length
     )
       return;
+    autoSelected.current = true;
     const vault = positions.positions[0]!.vault;
     const next =
       routes.find(
