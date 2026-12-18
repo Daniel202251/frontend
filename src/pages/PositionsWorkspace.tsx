@@ -7,6 +7,7 @@ import {
 } from "@mierkhat/sdk";
 import { api, bundles } from "../api.js";
 import { t } from "../copy.js";
+import { readDepositReturn } from "../depositReturn.js";
 import { Busy, ErrorNotice, Identity } from "../components/Shared.js";
 import { Workspace, type WalletIdentity } from "./Workspace.js";
 export function PositionsWorkspace({
@@ -23,12 +24,15 @@ export function PositionsWorkspace({
   const routes = bundles.filter(
     (b) => b.networkPassphrase === initial.networkPassphrase,
   );
+  const freshAccountToken = readDepositReturn();
   const [epoch, setEpoch] = useState(
       routes.find(
         (b) => b.epoch === new URLSearchParams(location.search).get("epoch"),
       )?.epoch ?? initial.epoch,
     ),
-    [mode, setMode] = useState<"exit" | "deposit">("exit"),
+    [mode, setMode] = useState<"exit" | "deposit">(
+      freshAccountToken ? "deposit" : "exit",
+    ),
     [positions, setPositions] = useState<PositionsState>(),
     [error, setError] = useState<unknown>(),
     [loading, setLoading] = useState(false),
@@ -337,6 +341,7 @@ export function PositionsWorkspace({
   // Only selection/navigation uses this recent snapshot. Quotes, preparation and
   // signing still verify the selected deployment and current network state.
   const initialAccount =
+    !freshAccountToken &&
     walletSnapshot &&
     walletSnapshot.account.owner === identity?.address &&
     walletSnapshot.networkPassphrase === bundle.networkPassphrase &&
@@ -364,6 +369,7 @@ export function PositionsWorkspace({
       onLockChange={onLockChange}
       initialAccount={initialAccount}
       onAccountChange={onAccountChange}
+      freshAccountToken={freshAccountToken}
     />
   );
 }

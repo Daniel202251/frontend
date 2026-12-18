@@ -24,6 +24,10 @@ import {
 import { api, knownDeployments } from "../api.js";
 import { t, type CopyKey } from "../copy.js";
 import {
+  completedTrustline,
+  depositReturnHref,
+} from "../depositReturn.js";
+import {
   Busy,
   ErrorNotice,
   Identity,
@@ -157,6 +161,45 @@ export function Activity() {
         )}
       </div>
     </main>
+  );
+}
+export function ReceiptNext({
+  hash,
+  success,
+  failed,
+  recordKind,
+  withdrawalReceipt,
+}: {
+  hash: string;
+  success: boolean;
+  failed: boolean;
+  recordKind: string | undefined;
+  withdrawalReceipt: boolean;
+}) {
+  const returnToDeposit = completedTrustline(recordKind, success);
+  return (
+    <div className="receipt-next">
+      <p>
+        {t(returnToDeposit ? "receipt.deposit_return_note" : "receipt.resume_note")}
+      </p>
+      {returnToDeposit ? (
+        <a
+          className="button"
+          href={depositReturnHref(hash)}
+          data-testid="deposit-return"
+        >
+          {t("receipt.return_deposit")}
+          <ArrowUpRight {...icon} />
+        </a>
+      ) : (
+        (success || failed) && (
+          <a className="button" href="/app">
+            {t(withdrawalReceipt ? "withdrawal.another" : "action.another")}
+            <ArrowUpRight {...icon} />
+          </a>
+        )
+      )}
+    </div>
   );
 }
 export function ReceiptPage({
@@ -443,19 +486,13 @@ export function ReceiptPage({
           )}
         </div>
       </section>
-      <div className="receipt-next">
-        <p>{t("receipt.resume_note")}</p>
-        {(success || failed) && (
-          <a className="button" href="/app">
-            {t(
-              receipt && !receipt.migration
-                ? "withdrawal.another"
-                : "action.another",
-            )}
-            <ArrowUpRight {...icon} />
-          </a>
-        )}
-      </div>
+      <ReceiptNext
+        hash={hash}
+        success={success}
+        failed={failed}
+        recordKind={record.kind}
+        withdrawalReceipt={!!receipt && !receipt.migration}
+      />
     </main>
   );
 }

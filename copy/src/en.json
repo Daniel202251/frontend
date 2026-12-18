@@ -320,6 +320,8 @@
   "receipt.downloaded": "The receipt file has been saved",
   "receipt.retry_submit": "Retry the signed transaction",
   "receipt.resume_note": "Checking this hash doesn't require a wallet connection. If Mierkhat accepted the submission, it can retry the original signed transaction while that transaction is still valid.",
+  "receipt.return_deposit": "Return to deposit review",
+  "receipt.deposit_return_note": "Fresh account data is required before returning to the deposit review. This trustline approval stays on its own receipt.",
   "review.confirm": "I understand the minimum I will receive and the maximum network fee.",
   "review.shared": "A withdrawal someone shared",
   "review.share": "Copy a link to this review",

@@ -79,6 +79,7 @@ export function Workspace({
   positionSelected = true,
   initialAccount,
   onAccountChange,
+  freshAccountToken,
 }: {
   bundle: DeploymentBundle;
   identity?: WalletIdentity;
@@ -91,6 +92,7 @@ export function Workspace({
   positionSelected?: boolean;
   initialAccount?: AccountState;
   onAccountChange?: (account: AccountState, bundle: DeploymentBundle) => void;
+  freshAccountToken?: string;
 }) {
   const editorId = useId();
   const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
@@ -205,6 +207,24 @@ export function Workspace({
       controller.current.invalidate();
     };
   }, [refresh]);
+  useEffect(() => {
+    if (!freshAccountToken) return;
+    balanceGeneration.current++;
+    balanceRequest.current = undefined;
+    generation.current++;
+    controller.current.invalidate();
+    setAccount(undefined);
+    setBalanceError(undefined);
+    setReview(undefined);
+    setSetup(undefined);
+    setConfirmed(false);
+    setError(undefined);
+    setStep(0);
+    try {
+      sessionStorage.removeItem("mierkhat.watchReview");
+    } catch {}
+    void refresh();
+  }, [freshAccountToken, refresh]);
   useEffect(() => {
     try {
       const records = readPendingRecords(localStorage);
