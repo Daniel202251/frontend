@@ -89,6 +89,85 @@ export function WithdrawalTools({
     </main>
   );
 }
+function outcomeCopy(observation: WatchState["watch"]["observation"]): string {
+  switch (observation?.state) {
+    case "met": return t("watch.met");
+    case "unmet": return t("watch.unmet");
+    case "unknown": return t("watch.unknown");
+    default: return t("watch.pending");
+  }
+}
+function WatchDetails({
+  state,
+  bundle,
+  migration,
+}: {
+  state?: WatchState;
+  bundle?: DeploymentBundle;
+  migration: boolean;
+}) {
+  if (!state)
+    return <p className="fine-print">{t("watch.details_unavailable")}</p>;
+  const settlement = bundle?.tokens.find(
+      (token) => token.address === bundle.profile.settlement,
+    ),
+    shareDecimals = bundle?.shareDecimals,
+    thresholdDecimals = migration
+      ? bundle?.migration?.destinationShareDecimals
+      : settlement?.decimals,
+    thresholdUnit = migration ? t("app.shares_unit") : settlement?.symbol,
+    observation = state.watch.observation;
+  return (
+    <>
+      <dl className="review-facts">
+        <div>
+          <dt>{t("watch.vault")}</dt>
+          <dd>{bundle?.vaultName ?? t("watch.value_unknown")}</dd>
+        </div>
+        <div>
+          <dt>{t("watch.route")}</dt>
+          <dd>{t(migration ? "watch.migration" : "watch.exit")}</dd>
+        </div>
+        <div>
+          <dt>{t("watch.shares")}</dt>
+          <dd>
+            {shareDecimals !== undefined
+              ? `${formatAmount(state.watch.shares_raw, shareDecimals)} ${t("app.shares_unit")}`
+              : t("watch.value_unknown")}
+          </dd>
+        </div>
+        <div>
+          <dt>{t("watch.threshold")}</dt>
+          <dd>
+            {thresholdDecimals !== undefined
+              ? [formatAmount(state.watch.minimum_raw, thresholdDecimals), thresholdUnit]
+                  .filter(Boolean).join(" ")
+              : t("watch.value_unknown")}
+          </dd>
+        </div>
+        <div>
+          <dt>{t("watch.movement")}</dt>
+          <dd>{t("withdrawal.preset", { percent: String(state.watch.movement_bps / 100) })}</dd>
+        </div>
+        <div>
+          <dt>{t("watch.outcome")}</dt>
+          <dd>{outcomeCopy(observation)}</dd>
+        </div>
+      </dl>
+      {observation && (
+        <p className="fine-print">
+          {t("watch.checked", { date: new Date(observation.checkedAt).toLocaleString() })}
+        </p>
+      )}
+      {observation?.ledger !== undefined && (
+        <p className="fine-print">
+          {t("watch.ledger", { ledger: observation.ledger })}
+        </p>
+      )}
+      <p className="fine-print">{t("watch.read_only")}</p>
+    </>
+  );
+}
 export function Alerts() {
   const [rows, setRows] = useState<
       { access: WatchAccess; state?: WatchState; error?: unknown }[]
@@ -213,19 +292,13 @@ export function Alerts() {
             <ErrorNotice error={error} />
             {state && (
               <>
-                <h3>
-                  {t(
-                    ("watch." +
-                      (state.watch.observation?.state ??
-                        "pending")) as "watch.met",
-                  )}
-                </h3>
+                <h3>{outcomeCopy(state.watch.observation)}</h3>
                 <p>{t(m ? "watch.migration" : "watch.exit")}</p>
                 <p>
                   {t("watch.threshold")}:{" "}
                   {decimals !== undefined
                     ? formatAmount(state.watch.minimum_raw, decimals)
-                    : t("common.unknown")}{" "}
+                    : t("watch.value_unknown")}{" "}
                   {m
                     ? t("app.shares_unit")
                     : b?.tokens.find(
@@ -281,6 +354,10 @@ export function Alerts() {
                 ))}
               </>
             )}
+            <details className="review-details watch-details">
+              <summary>{t("watch.details")}</summary>
+              <WatchDetails state={state} bundle={b} migration={!!m} />
+            </details>
             <button
               className="text-button"
               disabled={actions.has(access.id)}
