@@ -128,7 +128,7 @@ export function WalletDialog({
             </span>
             <p>{t("wallet.connecting_note")}</p>
           </>
-        ) : availability === "missing" || availability === "unavailable" ? (
+        ) : availability === "unavailable" ? (
           <button className="text-button" onClick={() => void detect()}>
             <RefreshCw {...icon} />
             {t("wallet.check_again")}
