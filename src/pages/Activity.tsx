@@ -41,6 +41,7 @@ function records(): RecoveryRecord[] {
 export function Activity() {
   const [items, setItems] = useState(records),
     [filter, setFilter] = useState("all"),
+    [kindFilter, setKindFilter] = useState("all"),
     [hash, setHash] = useState(""),
     [invalid, setInvalid] = useState(false);
   useEffect(() => {
@@ -49,7 +50,8 @@ export function Activity() {
   }, []);
   const filtered = items.filter(
     (r) =>
-      filter === "all" || (filter === "pending" ? !r.terminal : !!r.terminal),
+      (filter === "all" || (filter === "pending" ? !r.terminal : !!r.terminal)) &&
+      (kindFilter === "all" || (r.kind ?? "unknown") === kindFilter),
   );
   return (
     <main id="main" className="wrap standard-page">
@@ -104,6 +106,16 @@ export function Activity() {
             <option value="all">{t("activity.all")}</option>
             <option value="pending">{t("activity.unresolved")}</option>
             <option value="terminal">{t("activity.terminal")}</option>
+          </select>
+        </label>
+        <label>
+          <span className="sr-only">Transaction kind</span>
+          <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}>
+            <option value="all">All kinds</option>
+            <option value="exit">Withdrawals</option>
+            <option value="migration">Migrations</option>
+            <option value="setup">Setup</option>
+            <option value="unknown">Unknown kind</option>
           </select>
         </label>
       </div>
