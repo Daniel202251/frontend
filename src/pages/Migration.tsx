@@ -70,6 +70,7 @@ export function Migration({
   const locked = busy || signing || !!unsent;
   function invalidate() {
     generation.current++;
+    setQuote(undefined);
     setReview(undefined);
     setConfirmed(false);
     setError(undefined);
