@@ -1439,6 +1439,10 @@ svg {
 .storage-recovery .identity {
   width: 100%;
 }
+.recovery-status {
+  width: 100%;
+  margin: 0;
+}
 .hash-search {
   background: var(--accent);
   color: #000000;
@@ -1490,18 +1494,29 @@ svg {
 .activity-controls select {
   font-size: 0.8rem;
 }
+.activity-copy-status {
+  margin: 0 0 12px;
+  font-size: 0.78rem;
+}
 .activity-list {
   border-top: 1px solid var(--strong-line);
 }
 .activity-row {
   display: flex;
   align-items: center;
-  gap: 25px;
+  gap: 16px;
   border-bottom: 1px solid var(--line);
   padding: 24px 10px;
 }
 .activity-row:hover {
   background: var(--soft);
+}
+.activity-link {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  flex: 1;
+  min-width: 0;
 }
 .activity-icon {
   display: flex;
@@ -1511,12 +1526,17 @@ svg {
   height: 40px;
   background: var(--soft);
   border: 1px solid var(--line);
+  flex-shrink: 0;
 }
-.activity-row > div {
+.activity-row > div,
+.activity-link > div {
   display: flex;
   flex-direction: column;
   gap: 8px;
   font-size: 0.85rem;
+}
+.activity-copy {
+  flex-shrink: 0;
 }
 .activity-row code {
   font-size: 0.73rem;
