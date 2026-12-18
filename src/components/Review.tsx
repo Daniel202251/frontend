@@ -17,6 +17,39 @@ function useReviewHeading(digest: string) {
   }, [digest]);
   return heading;
 }
+
+export function ReviewSummary({
+  quoteEstimateRaw,
+  signedMinimumRaw,
+  decimals,
+  token,
+}: {
+  quoteEstimateRaw: string;
+  signedMinimumRaw: string;
+  decimals: number;
+  token: string;
+}) {
+  return (
+    <div className="review-comparison" data-testid="review-summary">
+      <h3>{t("review.comparison")}</h3>
+      <dl>
+        <div>
+          <dt>{t("review.quote_estimate")}</dt>
+          <dd data-testid="quote-estimate">
+            {formatAmount(quoteEstimateRaw, decimals)} {token}
+          </dd>
+        </div>
+        <div>
+          <dt>{t("review.signed_minimum")}</dt>
+          <dd data-testid="signed-minimum">
+            {formatAmount(signedMinimumRaw, decimals)} {token}
+          </dd>
+        </div>
+      </dl>
+      <p className="fine-print">{t("review.comparison_note")}</p>
+    </div>
+  );
+}
 export function ReviewPanel({
   review,
   bundle,
@@ -78,13 +111,19 @@ export function ReviewPanel({
           </strong>
         </div>
         <div className="minimum-result">
-          <span>{t("action.minimum")}</span>
+          <span>{t("review.signed_minimum")}</span>
           <strong>
             {formatAmount(review.draft.intent.min_receive, token.decimals)}
             <small>{token.symbol}</small>
           </strong>
         </div>
       </div>
+      <ReviewSummary
+        quoteEstimateRaw={review.expectedReceiveRaw}
+        signedMinimumRaw={review.draft.intent.min_receive}
+        decimals={token.decimals}
+        token={token.symbol}
+      />
       <dl className="review-facts">
         <div>
           <dt>{t("withdrawal.from")}</dt>
