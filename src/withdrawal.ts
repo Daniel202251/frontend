@@ -10,6 +10,29 @@ export function sharePreset(total: string, percent: number, decimals: number) {
   );
 }
 
+/** Keeps an explicitly typed or watched bound stable while quote estimates move. */
+export function minimumAfterQuote({
+  receiveRaw,
+  movementBps,
+  decimals,
+  minimum,
+  minimumEdited,
+  watchedMinimum,
+}: {
+  receiveRaw: string;
+  movementBps: number | string;
+  decimals: number;
+  minimum: string;
+  minimumEdited: boolean;
+  watchedMinimum?: string;
+}) {
+  if (watchedMinimum !== undefined)
+    return formatAmount(watchedMinimum, decimals);
+  if (minimumEdited) return minimum;
+  const bound = (BigInt(receiveRaw) * (10000n - BigInt(movementBps))) / 10000n;
+  return formatAmount(bound.toString(), decimals);
+}
+
 export function remainingPosition(
   total: string,
   amount: string,
