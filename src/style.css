@@ -1204,17 +1204,52 @@ svg {
 .quote-route b {
   font-weight: 500;
 }
-.quote-total {
-  background: var(--soft);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.withdrawal-quote-units {
+  margin: 20px 0;
   padding: 18px 20px;
-  gap: 20px;
-  font-size: 0.8rem;
+  border: 1px solid var(--line);
 }
-.quote-total strong {
-  font-size: 1rem;
+.withdrawal-quote-units h4 {
+  margin: 0 0 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.withdrawal-quote-units dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+.withdrawal-quote-units dl > div {
+  min-width: 0;
+}
+.withdrawal-quote-units dt {
+  margin-bottom: 7px;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.withdrawal-quote-units dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.withdrawal-quote-units dd strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.withdrawal-quote-units dd span {
+  font-size: 0.72rem;
+}
+.withdrawal-quote-units > p {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.5;
 }
 .minimum-field > div {
   background: var(--accent);
@@ -1742,9 +1777,6 @@ svg {
   }
   .quote-heading > span {
     font-size: 0.6rem;
-  }
-  .quote-total strong {
-    font-size: 0.88rem;
   }
   .identity {
     grid-template-columns: 1fr;
@@ -2382,14 +2414,6 @@ svg {
   .quote-route {
     font-size: 0.68rem;
     gap: 5px;
-  }
-  .quote-total {
-    padding: 15px 12px;
-    font-size: 0.67rem;
-    gap: 10px;
-  }
-  .quote-total strong {
-    font-size: 0.78rem;
   }
   .review-panel {
     padding: 23px 18px;
@@ -3102,6 +3126,26 @@ details[open] > :not(summary) {
   margin: 24px 0 4px;
 }
 @media (max-width: 600px) {
+  .withdrawal-quote-units {
+    padding: 15px;
+  }
+  .withdrawal-quote-units dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .withdrawal-quote-units dl > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 14px;
+  }
+  .withdrawal-quote-units dt {
+    margin: 0;
+  }
+  .withdrawal-quote-units dd {
+    justify-content: flex-end;
+    text-align: right;
+  }
   .redemption-output {
     padding: 15px;
   }

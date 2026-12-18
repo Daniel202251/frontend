@@ -60,6 +60,7 @@ import { WatchButton } from "../components/Watches.js";
 import { RedemptionOutput } from "../components/RedemptionOutput.js";
 import { WithdrawalProgress } from "../components/WithdrawalProgress.js";
 import { WithdrawalConfirmation } from "../components/WithdrawalConfirmation.js";
+import { WithdrawalQuoteUnits } from "../components/WithdrawalQuoteUnits.js";
 import { sharePreset, remainingPosition } from "../withdrawal.js";
 export interface WalletIdentity {
   address: string;
@@ -1115,6 +1116,13 @@ export function Workspace({
                             </span>
                           </div>
                           <RedemptionOutput bundle={bundle} />
+                          <WithdrawalQuoteUnits
+                            quote={quote}
+                            shareDecimals={bundle.shareDecimals}
+                            feeCeilingStroops={bundle.feeCeilingStroops}
+                            outputDecimals={settlement.decimals}
+                            outputSymbol={settlement.symbol}
+                          />
                           <details className="internal-quote-details">
                             <summary>
                               {t("redemption.internal_details")}
@@ -1169,20 +1177,6 @@ export function Workspace({
                               );
                             })}
                           </details>
-                          <div className="quote-total">
-                            <span>
-                              {t("redemption.estimated_wallet", {
-                                token: settlement.symbol,
-                              })}
-                            </span>
-                            <strong>
-                              {formatAmount(
-                                quote.receiveRaw,
-                                settlement.decimals,
-                              )}{" "}
-                              {settlement.symbol}
-                            </strong>
-                          </div>
                           <p className="fine-print">
                             {t("withdrawal.quote_note")}
                           </p>
