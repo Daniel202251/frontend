@@ -1180,6 +1180,13 @@ export function Workspace({
                             </span>
                           </div>
                           <RedemptionOutput bundle={bundle} />
+                          <WithdrawalQuoteUnits
+                            quote={quote}
+                            shareDecimals={bundle.shareDecimals}
+                            feeCeilingStroops={bundle.feeCeilingStroops}
+                            outputDecimals={settlement.decimals}
+                            outputSymbol={settlement.symbol}
+                          />
                           <details className="internal-quote-details">
                             <summary>
                               {t("redemption.internal_details")}
@@ -1234,20 +1241,6 @@ export function Workspace({
                               );
                             })}
                           </details>
-                          <div className="quote-total">
-                            <span>
-                              {t("redemption.estimated_wallet", {
-                                token: settlement.symbol,
-                              })}
-                            </span>
-                            <strong>
-                              {formatAmount(
-                                quote.receiveRaw,
-                                settlement.decimals,
-                              )}{" "}
-                              {settlement.symbol}
-                            </strong>
-                          </div>
                           <p className="fine-print">
                             {t("withdrawal.quote_note")}
                           </p>

@@ -12,6 +12,7 @@ import {
   LoaderCircle,
   CircleAlert,
   ChevronDown,
+  RefreshCw,
 } from "lucide-react";
 import { MierkhatError } from "@mierkhat/sdk";
 import { t, type CopyKey } from "../copy.js";
@@ -37,6 +38,15 @@ export function ErrorNotice({
   if (!error) return null;
   const key =
     error instanceof MierkhatError ? error.copyKey : "service.unavailable";
+  const retryAfterSeconds =
+    error instanceof MierkhatError &&
+    error.retryable &&
+    "retryAfterSeconds" in error &&
+    typeof error.retryAfterSeconds === "number" &&
+    Number.isSafeInteger(error.retryAfterSeconds) &&
+    error.retryAfterSeconds > 0
+      ? error.retryAfterSeconds
+      : undefined;
   let message: string;
   try {
     message = t(key as CopyKey, { decimals: 7 });
@@ -48,6 +58,9 @@ export function ErrorNotice({
       <CircleAlert {...icon} />
       <div>
         <p>{message}</p>
+        {retryAfterSeconds !== undefined && (
+          <p>{t("error.retry_after", { seconds: retryAfterSeconds })}</p>
+        )}
         {error instanceof MierkhatError && (
           <small>{t("error.code", { code: error.code })}</small>
         )}
@@ -63,7 +76,29 @@ export function Busy({ label }: { label?: string } = {}) {
     </span>
   );
 }
-
+export function WrongNetworkNotice({
+  required,
+  onRecheck,
+}: {
+  required: string;
+  onRecheck: () => void;
+}) {
+  return (
+    <div className="notice error wrong-network-notice" role="alert">
+      <CircleAlert {...icon} />
+      <div>
+        <p>{t("network.wrong")}</p>
+        <small>
+          {t("network.label")}: {required}
+        </small>
+      </div>
+      <button className="text-button" onClick={onRecheck}>
+        <RefreshCw {...icon} />
+        {t("network.recheck")}
+      </button>
+    </div>
+  );
+}
 export function TestnetScope() {
   return (
     <p className="testnet-scope">
@@ -81,27 +116,71 @@ export function Identity({
   value: string;
   link?: boolean;
 }) {
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<{
+    status: "idle" | "copied" | "failed";
+    count: number;
+  }>({ status: "idle", count: 0 });
+  useEffect(() => {
+    setCopyState({ status: "idle", count: 0 });
+  }, [label, value]);
+  const copied = copyState.status === "copied";
+  const contextLabel = label.trim();
+  const displayValue = value.length > 16 ? shorten(value) : value;
+  const announcement =
+    copyState.status === "copied"
+      ? t(
+          copyState.count % 2 === 0
+            ? "details.copied_again_announcement"
+            : "details.copied_announcement",
+          {
+            label: contextLabel || t("common.identity"),
+            value: displayValue,
+          },
+        )
+      : copyState.status === "failed"
+        ? contextLabel
+          ? t("details.copy_failed_labeled", { label: contextLabel })
+          : t("details.copy_failed")
+        : "";
   return (
     <div className="identity">
       <span>{label}</span>
       <code>{value}</code>
       <div className="identity-tools">
         <button
+          type="button"
           className="text-button"
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(value);
-              setCopied(true);
+              setCopyState((prev) => ({
+                status: "copied",
+                count: prev.status === "copied" ? prev.count + 1 : 1,
+              }));
             } catch {
-              setCopied(false);
+              setCopyState((prev) => ({
+                status: "failed",
+                count: prev.status === "failed" ? prev.count + 1 : 1,
+              }));
             }
           }}
-          aria-label={t("app.copy_identity")}
+          aria-label={
+            contextLabel
+              ? t("details.copy_labeled", { label: contextLabel })
+              : t("app.copy_identity")
+          }
         >
           {copied ? <Check {...icon} /> : <Copy {...icon} />}
           <span>{t(copied ? "details.copied" : "details.copy")}</span>
         </button>
+        <span
+          className="sr-only"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {announcement}
+        </span>
         {link && (
           <a
             className="text-button"
@@ -127,10 +206,17 @@ export function ThemeMenu() {
     }
   });
   useEffect(() => {
-    const media = matchMedia("(prefers-color-scheme: dark)");
+    let media: MediaQueryList | undefined;
+    try {
+      if (typeof matchMedia === "function") {
+        media = matchMedia("(prefers-color-scheme: dark)") ?? undefined;
+      }
+    } catch {
+      media = undefined;
+    }
     const update = () => {
       const theme =
-        choice === "system" ? (media.matches ? "dark" : "light") : choice;
+        choice === "system" ? (media?.matches ? "dark" : "light") : choice;
       document.documentElement.dataset.theme = theme;
       document.documentElement.style.colorScheme = theme;
       document
@@ -138,11 +224,11 @@ export function ThemeMenu() {
         ?.setAttribute("content", theme === "dark" ? "#000000" : "#DEDEDE");
     };
     update();
-    media.addEventListener("change", update);
+    media?.addEventListener?.("change", update);
     try {
       localStorage.setItem("mierkhat.theme", choice);
     } catch {}
-    return () => media.removeEventListener("change", update);
+    return () => media?.removeEventListener?.("change", update);
   }, [choice]);
   const [open, setOpen] = useState(false),
     wrapper = useRef<HTMLDivElement>(null),
@@ -168,6 +254,7 @@ export function ThemeMenu() {
   return (
     <div className="theme-control" ref={wrapper}>
       <button
+        type="button"
         ref={trigger}
         className="theme-trigger"
         aria-label={t("theme.label")}
@@ -239,6 +326,7 @@ export function ThemeMenu() {
               value === "light" ? Sun : value === "dark" ? Moon : Monitor;
             return (
               <button
+                type="button"
                 key={value}
                 role="menuitemradio"
                 aria-checked={choice === value}
@@ -269,24 +357,33 @@ export function ThemeMenu() {
 }
 export function Header({ currentPath = "/" }: { currentPath?: string }) {
   const [open, setOpen] = useState(false);
-  const toggle = useRef<HTMLButtonElement>(null),
+  const headerRef = useRef<HTMLElement>(null),
+    toggle = useRef<HTMLButtonElement>(null),
     navigationId = useId();
   useEffect(() => {
     if (!open) return;
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
       setOpen(false);
       toggle.current?.focus();
     };
+    const outside = (event: PointerEvent) => {
+      if (!headerRef.current?.contains(event.target as Node)) setOpen(false);
+    };
     document.addEventListener("keydown", escape);
-    return () => document.removeEventListener("keydown", escape);
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      document.removeEventListener("keydown", escape);
+      document.removeEventListener("pointerdown", outside);
+    };
   }, [open]);
   return (
     <>
       <a className="skip" href="#main">
         {t("nav.skip")}
       </a>
-      <header className="site-header">
+      <header className="site-header" ref={headerRef}>
         <a href="/" aria-label={t("nav.home")} className="brand">
           <img
             className="logo-light"
@@ -300,6 +397,7 @@ export function Header({ currentPath = "/" }: { currentPath?: string }) {
           />
         </a>
         <button
+          type="button"
           ref={toggle}
           className="nav-toggle"
           aria-label={t(open ? "nav.close" : "nav.menu")}

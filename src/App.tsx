@@ -23,9 +23,11 @@ import {
   ErrorNotice,
   PageHeading,
   Busy,
+  WrongNetworkNotice,
 } from "./components/Shared.js";
 import { MigrationReviewPanel } from "./components/MigrationReview.js";
 import { ReviewPanel } from "./components/Review.js";
+import { isCurrentMigrationReview } from "./migration-review.js";
 import { Home } from "./pages/Home.js";
 import { type WalletIdentity } from "./pages/Workspace.js";
 function RouteLoadFailure() {
@@ -60,7 +62,8 @@ export function App() {
     [identity, setIdentity] = useState<WalletIdentity>(),
     [walletError, setWalletError] = useState<unknown>(),
     [walletPicker, setWalletPicker] = useState(false),
-    [connecting, setConnecting] = useState(false);
+    [connecting, setConnecting] = useState(false),
+    [wrongNetwork, setWrongNetwork] = useState(false);
   const walletOpener = useRef<HTMLElement | null>(null);
   const networkGeneration = useRef(0),
     networkRequest = useRef<Promise<void> | undefined>(undefined);
@@ -110,7 +113,12 @@ export function App() {
         void wallet
           .identity()
           .then((i) => {
-            if (alive) setIdentity(i);
+            if (!alive) return;
+            if (bundle && i.networkPassphrase !== bundle.networkPassphrase) {
+              setWrongNetwork(true);
+            } else {
+              setIdentity(i);
+            }
           })
           .catch(() => {});
     } catch {}
@@ -125,12 +133,16 @@ export function App() {
       void wallet
         .identity()
         .then((i) => {
-          if (
-            alive &&
-            (i.address !== identity.address ||
-              i.networkPassphrase !== identity.networkPassphrase)
-          )
+          if (!alive) return;
+          if (bundle && i.networkPassphrase !== bundle.networkPassphrase) {
+            setIdentity(undefined);
+            setWrongNetwork(true);
+          } else if (
+            i.address !== identity.address ||
+            i.networkPassphrase !== identity.networkPassphrase
+          ) {
             setIdentity(i);
+          }
         })
         .catch(() => {
           if (alive) setIdentity(undefined);
@@ -196,6 +208,7 @@ export function App() {
       if (identity.networkPassphrase !== bundle?.networkPassphrase)
         throw new MierkhatError("Network", "network.wrong");
       setIdentity(identity);
+      setWrongNetwork(false);
       try {
         localStorage.setItem("mierkhat.connected", "freighter");
       } catch {}
@@ -209,8 +222,19 @@ export function App() {
   }
   function disconnect() {
     setIdentity(undefined);
+    setWrongNetwork(false);
     try {
       localStorage.removeItem("mierkhat.connected");
+    } catch {}
+  }
+  async function recheckNetwork() {
+    if (!bundle) return;
+    try {
+      const i = await wallet.identity();
+      if (i.networkPassphrase === bundle.networkPassphrase) {
+        setIdentity(i);
+        setWrongNetwork(false);
+      }
     } catch {}
   }
   useEffect(() => {
@@ -325,6 +349,12 @@ export function App() {
           onClose={closeWalletPicker}
         />
       )}
+      {wrongNetwork && bundle && (
+        <WrongNetworkNotice
+          required={t("network.testnet")}
+          onRecheck={() => void recheckNetwork()}
+        />
+      )}
       <Suspense fallback={<main id="main" className="wrap standard-page"><Busy /></main>}>
         {content}
       </Suspense>
@@ -381,6 +411,16 @@ function SharedReview({
     if (!review || !bundle || signing) return;
     setSigning(true);
     try {
+      if (
+        !identity ||
+        identity.networkPassphrase !== bundle.networkPassphrase ||
+        (bundle.migration &&
+          !isCurrentMigrationReview(review, bundle, identity.address))
+      ) {
+        setReview(undefined);
+        setConfirmed(false);
+        throw new MierkhatError("ReviewContext", "review.context_changed");
+      }
       const c = controller.current;
       c.setDraft(review.draft);
       verifyReview(
