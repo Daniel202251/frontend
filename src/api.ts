@@ -130,14 +130,19 @@ export const api = {
       return await request<Observation>(
         `/transactions/${hash}?environment=${environment}`,
       );
-    } catch {
-      const b = knownDeployments.find((b) => b.environment === environment);
-      if (!b) throw new MierkhatError("Environment", "network.wrong");
-      return decodeKnownReceipt(
-        reader,
-        knownDeployments.filter((b) => b.environment === environment),
-        hash,
-      );
+    } catch (e) {
+      if (!(e instanceof MierkhatError) || !e.retryable) throw e;
     }
+    const b = knownDeployments.find((b) => b.environment === environment);
+    if (!b) throw new MierkhatError("Environment", "network.wrong");
+    const fallback = await decodeKnownReceipt(
+      reader,
+      knownDeployments.filter((b) => b.environment === environment),
+      hash,
+    );
+    return {
+      ...fallback,
+      provider: fallback.provider ?? reader.serverURL.toString().replace(/\/$/, ""),
+    };
   },
 };
