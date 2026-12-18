@@ -34,7 +34,9 @@ export const wallet: WalletAdapter = {
 };
 export async function connectWallet() {
   const result = await requestAccess();
-  if (result.error || !result.address)
+  if (result.error)
+    throw new MierkhatError("WalletDeclined", "wallet.declined");
+  if (!result.address)
     throw new MierkhatError("WalletUnavailable", "wallet.unavailable");
   return wallet.identity();
 }
