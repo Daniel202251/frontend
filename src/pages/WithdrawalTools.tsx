@@ -97,7 +97,8 @@ export function Alerts() {
     [busy, setBusy] = useState(true),
     [permission, setPermission] = useState(false),
     [permissionBusy, setPermissionBusy] = useState(false),
-    [actions, setActions] = useState<Set<string>>(new Set());
+    [actions, setActions] = useState<Set<string>>(new Set()),
+    [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const notified = useRef(new Set<string>()), mounted = useRef(true),
     generation = useRef(0), readFlight = useRef(false), queuedRefresh = useRef(false), actionFlight = useRef(new Set<string>());
   async function refresh() {
@@ -147,6 +148,7 @@ export function Alerts() {
       actionFlight.current.delete(a.id);
       if (mounted.current) {
         setActions(new Set(actionFlight.current)); setBusy(false);
+        setConfirmRemove(current => (current === a.id ? null : current));
         // Wait for any invalidated read before publishing a refreshed list.
         if (completed) {
           if (readFlight.current) queuedRefresh.current = true;
@@ -281,13 +283,33 @@ export function Alerts() {
                 ))}
               </>
             )}
-            <button
-              className="text-button"
-              disabled={actions.has(access.id)}
-              onClick={() => void action(access, "remove")}
-            >
-              {t("watch.remove")}
-            </button>
+            {confirmRemove === access.id ? (
+              <div className="watch-action">
+                <p className="fine-print" role="status">{t("watch.remove_confirm")}</p>
+                <button
+                  className="text-button"
+                  disabled={actions.has(access.id)}
+                  onClick={() => void action(access, "remove")}
+                >
+                  {t("watch.remove")}
+                </button>
+                <button
+                  className="text-button"
+                  disabled={actions.has(access.id)}
+                  onClick={() => setConfirmRemove(null)}
+                >
+                  {t("common.cancel")}
+                </button>
+              </div>
+            ) : (
+              <button
+                className="text-button"
+                disabled={actions.has(access.id)}
+                onClick={() => setConfirmRemove(access.id)}
+              >
+                {t("watch.remove")}
+              </button>
+            )}
           </section>
         );
       })}
