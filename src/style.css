@@ -3084,6 +3084,12 @@ details[open] > :not(summary) {
 .migration-quote {
   margin-top: 24px;
 }
+.migration-freshness {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
 @media (max-width: 600px) {
   .tool-facts > div {
     display: block;
