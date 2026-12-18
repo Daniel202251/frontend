@@ -109,6 +109,7 @@ export function Migration({
   });
   function invalidate() {
     generation.current++;
+    setQuote(undefined);
     setReview(undefined);
     setConfirmed(false);
     setError(undefined);
