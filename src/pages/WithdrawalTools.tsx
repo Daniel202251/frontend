@@ -16,6 +16,12 @@ import {
   type WatchAccess,
   type WatchState,
 } from "../components/Watches.js";
+type NotificationState = "unsupported" | "default" | "denied" | "granted";
+function browserNotificationState(): NotificationState {
+  if (typeof Notification === "undefined") return "unsupported";
+  const state = Notification.permission;
+  return state === "granted" || state === "denied" ? state : "default";
+}
 export function WithdrawalTools({
   connectedOwner,
 }: {
@@ -168,12 +174,26 @@ function WatchDetails({
     </>
   );
 }
+type AlertStatus = "met" | "unmet" | "unknown" | "pending" | "unavailable";
+type AlertStatusFilter = "all" | AlertStatus;
+type AlertSort = "recent" | "oldest";
+type AlertRow = { access: WatchAccess; state?: WatchState; error?: unknown };
+function alertStatus(row: AlertRow): AlertStatus {
+  if (!row.state) return "unavailable";
+  return row.state.watch.observation?.state ?? "pending";
+}
+function alertCheckedAt(row: AlertRow): number | undefined {
+  const checkedAt = row.state?.watch.observation?.checkedAt;
+  if (!checkedAt) return undefined;
+  const value = Date.parse(checkedAt);
+  return Number.isFinite(value) ? value : undefined;
+}
 export function Alerts() {
-  const [rows, setRows] = useState<
-      { access: WatchAccess; state?: WatchState; error?: unknown }[]
-    >([]),
+  const [rows, setRows] = useState<AlertRow[]>([]),
     [error, setError] = useState<unknown>(),
     [busy, setBusy] = useState(true),
+    [statusFilter, setStatusFilter] = useState<AlertStatusFilter>("all"),
+    [sortOrder, setSortOrder] = useState<AlertSort>("recent"),
     [permission, setPermission] = useState<NotificationState>(browserNotificationState),
     [notificationFailed, setNotificationFailed] = useState(false),
     [permissionBusy, setPermissionBusy] = useState(false),
@@ -274,6 +294,32 @@ export function Alerts() {
       default: return t("watch.permission_note");
     }
   }
+  function clearFilters() {
+    setStatusFilter("all");
+    setSortOrder("recent");
+  }
+  const visibleRows = rows
+    .map((row, index) => ({
+      row,
+      index,
+      status: alertStatus(row),
+      checkedAt: alertCheckedAt(row),
+    }))
+    .filter(
+      (entry) => statusFilter === "all" || entry.status === statusFilter,
+    )
+    .sort((a, b) => {
+      if (a.checkedAt === undefined && b.checkedAt === undefined)
+        return a.index - b.index;
+      if (a.checkedAt === undefined) return 1;
+      if (b.checkedAt === undefined) return -1;
+      if (a.checkedAt !== b.checkedAt)
+        return sortOrder === "recent"
+          ? b.checkedAt - a.checkedAt
+          : a.checkedAt - b.checkedAt;
+      return a.index - b.index;
+    })
+    .map((entry) => entry.row);
   return (
     <main id="main" className="wrap standard-page tools-page">
       <PageHeading title={t("watch.heading")} intro={t("watch.intro")} />
@@ -301,7 +347,66 @@ export function Alerts() {
       {busy && !rows.length && <Busy label={t("watch.loading")} />}
       {!rows.length && !busy && !error && <div className="empty-state"><p>{t("watch.empty")}</p>
         <a className="button secondary" href="/withdrawals">{t("readiness.check")}</a></div>}
-      {rows.map(({ access, state, error }) => {
+      {rows.length > 0 && (
+        <>
+          <div
+            className="alert-filters vault-selectors"
+            role="group"
+            aria-label={t("watch.filters")}
+          >
+            <label>
+              <span>{t("watch.filter_label")}</span>
+              <select
+                value={statusFilter}
+                onChange={(event) =>
+                  setStatusFilter(event.target.value as AlertStatusFilter)
+                }
+              >
+                <option value="all">{t("watch.filter_all")}</option>
+                <option value="met">{t("watch.status_met")}</option>
+                <option value="unmet">{t("watch.status_unmet")}</option>
+                <option value="unknown">{t("watch.status_unknown")}</option>
+                <option value="pending">{t("watch.status_pending")}</option>
+                <option value="unavailable">
+                  {t("watch.status_unavailable")}
+                </option>
+              </select>
+            </label>
+            <label>
+              <span>{t("watch.sort_label")}</span>
+              <select
+                value={sortOrder}
+                onChange={(event) =>
+                  setSortOrder(event.target.value as AlertSort)
+                }
+              >
+                <option value="recent">{t("watch.sort_recent")}</option>
+                <option value="oldest">{t("watch.sort_oldest")}</option>
+              </select>
+            </label>
+          </div>
+          <p
+            className="fine-print"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {t("watch.results", {
+              shown: visibleRows.length,
+              total: rows.length,
+            })}
+          </p>
+        </>
+      )}
+      {rows.length > 0 && visibleRows.length === 0 && (
+        <div className="empty-state">
+          <p>{t("watch.no_results")}</p>
+          <button className="button secondary" onClick={clearFilters}>
+            {t("watch.clear_filters")}
+          </button>
+        </div>
+      )}
+      {visibleRows.map(({ access, state, error }) => {
         const b = knownDeployments.find((b) => b.epoch === state?.watch.epoch),
           m = state?.watch.kind === "migration",
           decimals = m
@@ -313,6 +418,7 @@ export function Alerts() {
             {actions.has(access.id) && <Busy label={t("watch.updating")} />}
             <h2>{b ? b.vaultName : t("watch.load_failed")}</h2>
             <ErrorNotice error={error} />
+            {!state && <h3>{t("watch.status_unavailable")}</h3>}
             {state && (
               <>
                 <h3>{outcomeCopy(state.watch.observation)}</h3>
