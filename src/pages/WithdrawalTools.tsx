@@ -106,12 +106,22 @@ export function Alerts() {
     const g = ++generation.current;
     setBusy(true);
     try {
-      const loaded = await Promise.all(readWatchAccess().map(async a => {
+      const access = readWatchAccess();
+      const loaded = await Promise.all(access.map(async a => {
         try { return { access: a, state: await readWatch(a) }; }
         catch (error) { return { access: a, error }; }
       }));
       if (!mounted.current || g !== generation.current) return;
-      setRows(loaded); setError(undefined);
+      setRows(prev => {
+        const prevById = new Map(prev.map(r => [r.access.id, r]));
+        return loaded.map(r => {
+          const old = prevById.get(r.access.id);
+          // Preserve last verified state on temporary read failures.
+          if (r.error && old?.state) return { ...r, state: old.state };
+          return r;
+        });
+      });
+      setError(undefined);
       if (typeof Notification !== "undefined" && Notification.permission === "granted") {
         for (const r of loaded) for (const n of r.state?.notifications ?? []) {
           if (!n.seen_at && !notified.current.has(n.id)) {
@@ -220,6 +230,20 @@ export function Alerts() {
                         "pending")) as "watch.met",
                   )}
                 </h3>
+                {state.watch.observation ? (
+                  <p className="fine-print">
+                    {t("watch.checked", {
+                      date: new Date(
+                        state.watch.observation.checkedAt,
+                      ).toLocaleString(),
+                    })}
+                    {typeof state.watch.observation.ledger === "number" && (
+                      <> · {t("readiness.checked", { ledger: state.watch.observation.ledger })}</>
+                    )}
+                  </p>
+                ) : (
+                  <p className="fine-print">{t("watch.pending")}</p>
+                )}
                 <p>{t(m ? "watch.migration" : "watch.exit")}</p>
                 <p>
                   {t("watch.threshold")}:{" "}
@@ -237,15 +261,6 @@ export function Alerts() {
                     date: new Date(state.watch.expires_at).toLocaleString(),
                   })}
                 </p>
-                {state.watch.observation && (
-                  <p className="fine-print">
-                    {t("watch.checked", {
-                      date: new Date(
-                        state.watch.observation.checkedAt,
-                      ).toLocaleString(),
-                    })}
-                  </p>
-                )}
                 <button
                   className="button small"
                   disabled={actions.has(access.id)}
@@ -265,6 +280,14 @@ export function Alerts() {
                   <div className="watch-update" key={n.id}>
                     <p>
                       {t("watch.met")} {new Date(n.created_at).toLocaleString()}
+                    </p>
+                    <p className="fine-print">
+                      {t("watch.checked", {
+                        date: new Date(n.observation.checkedAt).toLocaleString(),
+                      })}
+                      {typeof n.observation.ledger === "number" && (
+                        <> · {t("readiness.checked", { ledger: n.observation.ledger })}</>
+                      )}
                     </p>
                     {!n.seen_at && (
                       <button
