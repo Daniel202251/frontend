@@ -326,6 +326,11 @@ export function ReceiptPage({
           )}
         </p>
       </div>
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {observation
+          ? t(("activity." + observation.state + "_state") as CopyKey)
+          : t("receipt.checking_service")}
+      </p>
       {receipt && (
         <section className="receipt-outcome">
           <div>
