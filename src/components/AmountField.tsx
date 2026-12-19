@@ -32,7 +32,11 @@ export function AmountField({
           maxLength={80}
           value={value}
           disabled={disabled}
-          onChange={event => onChange(event.target.value)}
+          onChange={event => {
+            const nextValue = event.target.value;
+            if (nextValue === "") setTouched(false);
+            onChange(nextValue);
+          }}
           onBlur={() => setTouched(true)}
           aria-invalid={invalid || undefined}
           aria-describedby={[hint ? id + "-hint" : "", invalid ? id + "-error" : ""].filter(Boolean).join(" ") || undefined}
