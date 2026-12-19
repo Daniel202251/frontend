@@ -102,6 +102,18 @@ it("lets the host set the recovery heading without changing status or verified a
   expect(host.textContent).toContain(expected);
   expect(p.submit).not.toHaveBeenCalled();
 });
+it("does not submit or expose a signed payload when wallet cancellation follows an expired unsigned review",async()=>{
+  const p=properties();
+  vi.setSystemTime(new Date("2026-12-19T12:00:00Z"));
+  vi.spyOn(ExitController.prototype,"signExit").mockRejectedValueOnce(new MierkhatError("WalletCancelled","wallet.cancelled"));
+  await prepared(p);
+  await act(async()=>button(t("action.sign")).click());
+  expect(p.submit).not.toHaveBeenCalled();
+  expect(host.textContent).not.toContain(attempt.signedXdr);
+  expect(host.textContent).not.toContain(attempt.txHash);
+  vi.useRealTimers();
+});
+
 it("gives two embeds on the same page distinct accessible identifiers",async()=>{
   const secondHost=document.createElement("div"); document.body.append(secondHost);
   const secondRoot=createRoot(secondHost);
