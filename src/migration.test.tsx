@@ -79,6 +79,10 @@ function makeQuote(bundle = bundleA): MigrationQuote {
       intent: {
         shares: "1000000000",
         owner: identity.address,
+        recipient: identity.address,
+        network_id: bundle.profile.network_id,
+        guard: bundle.guard,
+        profile_hash: bundle.profileHash,
         migration: {
           min_destination_shares: "900000000",
           min_deposit: bundle.migration!.destination_assets.map(() => "0"),
@@ -171,6 +175,23 @@ describe("Migration route guard: stale quote from a changed route", () => {
 
     // The quote panel should appear with "Review migration" enabled.
     expect(host.querySelector(".migration-quote")).not.toBeNull();
+    expect(amountInput.value).toBe("100");
+    expect(api.migrationQuote).toHaveBeenCalledTimes(1);
+    expect(api.migrationQuote).toHaveBeenLastCalledWith(
+      identity.address,
+      bundleA.epoch,
+      "1000000000",
+      50,
+    );
+    await act(() => button("Check this move")!.click());
+    expect(amountInput.value).toBe("100");
+    expect(api.migrationQuote).toHaveBeenCalledTimes(2);
+    expect(api.migrationQuote).toHaveBeenLastCalledWith(
+      identity.address,
+      bundleA.epoch,
+      "1000000000",
+      50,
+    );
     const reviewBtn = button("Review migration");
     expect(reviewBtn).not.toBeUndefined();
     expect(reviewBtn!.disabled).toBe(false);
