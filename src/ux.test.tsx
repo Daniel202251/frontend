@@ -38,6 +38,32 @@ it("associates the visible label and inline precision error with the input after
   const error = document.getElementById(input.getAttribute("aria-describedby")!)!;
   expect(error.textContent).toBe(t("input.precision", { decimals: 7 }));
 });
+it("clears stale validation when the amount is deliberately emptied", async () => {
+  let value = "1.00000001";
+  const render = () => root.render(createElement(AmountField, {
+    label: "Amount", value, decimals: 7, unit: "MKA",
+    onChange: next => { value = next; },
+  }));
+  await act(() => render());
+  const input = host.querySelector("input")!;
+  await act(() => input.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+
+  await act(() => {
+    input.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    render();
+  });
+  expect(input.value).toBe("");
+  expect(document.activeElement).toBe(input);
+  expect(input.hasAttribute("aria-invalid")).toBe(false);
+
+  await act(() => input.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  const error = document.getElementById(input.getAttribute("aria-describedby")!)!;
+  expect(error.textContent).toBe(t("input.positive"));
+});
 it("ignores an old owner's delayed balance and never calls the parent after unmount", async () => {
   const b = bundles[0]!;
   let oldResolve!: (a: AccountState) => void, newResolve!: (a: AccountState) => void;
