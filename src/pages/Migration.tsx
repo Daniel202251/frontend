@@ -27,7 +27,7 @@ import { AmountField } from "../components/AmountField.js";
 import { validateAmount } from "../validation.js";
 import { MigrationReviewPanel } from "../components/MigrationReview.js";
 import { WatchButton } from "../components/Watches.js";
-import { isCurrentMigrationQuote } from "../migration-review.js";
+import { isCurrentMigrationQuote, isCurrentMigrationReview } from "../migration-review.js";
 import {
   isMigrationReviewCurrent,
   migrationQuoteFreshness,
@@ -185,7 +185,9 @@ export function Migration({
           throw new MierkhatError("QuoteMismatch", "service.unavailable");
         }
         setQuote(q);
-        setQuoteUpdatedAt(Date.now());
+        const updatedAt = Date.now();
+        setQuoteUpdatedAt(updatedAt);
+        setNow(updatedAt);
         setQuoteUnavailable(false);
       } catch (e) {
         if (active && g === generation.current) {
@@ -250,7 +252,9 @@ export function Migration({
           throw new MierkhatError("QuoteMismatch", "service.unavailable");
         }
         setQuote(q);
-        setQuoteUpdatedAt(Date.now());
+        const updatedAt = Date.now();
+        setQuoteUpdatedAt(updatedAt);
+        setNow(updatedAt);
         setQuoteUnavailable(false);
         if (!minimum)
           setMinimum(
