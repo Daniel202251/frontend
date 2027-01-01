@@ -27,6 +27,10 @@ function currentContext() {
       ledger: 1,
     },
     quoteIntent: ExitIntent = {
+      schema: 1,
+      intent_id: "1".repeat(64),
+      valid_before_time: String(now / 1000 + 60),
+      valid_before_ledger: 50,
       owner,
       recipient: owner,
       network_id: bundle.profile.network_id,
@@ -41,7 +45,7 @@ function currentContext() {
         min_deposit: [],
         min_destination_shares: "4",
       },
-    } as ExitIntent,
+    },
     quoteDraft: ExitDraft = {
       intent: quoteIntent,
       revision: 1,
@@ -50,6 +54,7 @@ function currentContext() {
     },
     quote: MigrationQuote = {
       draft: quoteDraft,
+      review: { draft: quoteDraft, profileHash: bundle.profileHash, preparedTime: String(now / 1000) } as Review,
       settlementRaw: "0",
       destinationSharesRaw: "6",
       depositedRaw: [],
