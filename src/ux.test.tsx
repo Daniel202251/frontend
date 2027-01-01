@@ -6,7 +6,9 @@ import type { AccountState } from "@mierkhat/sdk";
 import { AmountField } from "./components/AmountField.js";
 import { validateAmount } from "./validation.js";
 import { Workspace } from "./pages/Workspace.js";
-import { MierkhatError } from "@mierkhat/sdk";
+import { MierkhatError, inspectSigned } from "@mierkhat/sdk";
+import { ReviewPanel } from "./components/Review.js";
+import committed from "../tests/fixtures/chain-success.json" with { type: "json" };
 import { api, bundles } from "./api.js";
 import { Home } from "./pages/Home.js";
 import { t } from "./copy.js";
@@ -21,6 +23,24 @@ beforeEach(() => {
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
 });
 afterEach(async () => { await act(() => root.unmount()); host.remove(); });
+it("opens technical exit details without requesting a signature", async () => {
+  const bundle = bundles[0]!;
+  const review = inspectSigned(committed.envelopeXdr, bundle).review;
+  const onSign = vi.fn();
+  await act(() => root.render(createElement(ReviewPanel, {
+    review, bundle, onSign, onEdit: vi.fn(), onConfirm: vi.fn(), signing: false, confirmed: false,
+  })));
+  const summary = Array.from(host.querySelectorAll("summary")).find(
+    item => item.textContent === t("details.technical"),
+  )!;
+  const details = summary.closest("details")!;
+  expect(details.open).toBe(false);
+  await act(() => summary.click());
+  expect(details.open).toBe(true);
+  expect(details.textContent).toContain(review.profileHash);
+  expect(details.textContent).toContain(review.intentHash);
+  expect(onSign).not.toHaveBeenCalled();
+});
 it("gives precise errors without rounding financial inputs", () => {
   expect(validateAmount("1.0000001", 7).raw).toBe("10000001");
   expect(validateAmount("1.00000001", 7).issue).toBe("input.precision");
