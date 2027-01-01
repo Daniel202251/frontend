@@ -1,3 +1,5 @@
+import type { MigrationQuote } from "@mierkhat/sdk";
+
 type ReviewBinding = {
   draft: {
     epoch: string;
@@ -8,8 +10,10 @@ type ReviewBinding = {
 
 type RouteBinding = {
   epoch: string;
+  environment: string;
+  guard: string;
   profileHash: string;
-  profile: { vault: { address: string } };
+  profile: { network_id: string; vault: { address: string } };
   migration?: { destination: { address: string } };
 };
 
@@ -19,6 +23,29 @@ export function isDistinctMigrationRoute(
   return (
     !!bundle.migration &&
     bundle.profile.vault.address !== bundle.migration.destination.address
+  );
+}
+
+export function isCurrentMigrationQuote(
+  quote: MigrationQuote,
+  bundle: RouteBinding,
+  owner: string,
+  sharesRaw: string,
+): boolean {
+  const { draft } = quote,
+    intent = draft.intent;
+
+  return (
+    isDistinctMigrationRoute(bundle) &&
+    draft.epoch === bundle.epoch &&
+    draft.environment === bundle.environment &&
+    intent.owner === owner &&
+    intent.recipient === owner &&
+    intent.network_id === bundle.profile.network_id &&
+    intent.guard === bundle.guard &&
+    intent.profile_hash === bundle.profileHash &&
+    intent.shares === sharesRaw &&
+    !!intent.migration
   );
 }
 
