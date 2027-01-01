@@ -39,10 +39,10 @@ export function AmountField({
           }}
           onBlur={() => setTouched(true)}
           aria-invalid={invalid || undefined}
-          aria-describedby={[id + "-precision", hint ? id + "-hint" : "", invalid ? id + "-error" : ""].filter(Boolean).join(" ")}
+          aria-describedby={[id + "-unit", id + "-precision", hint ? id + "-hint" : "", invalid ? id + "-error" : ""].filter(Boolean).join(" ")}
         />
         <span className="amount-field-unit">
-          <b>{unit}</b>
+          <b id={id + "-unit"}>{unit}</b>
           <small id={id + "-precision"}>Max {decimals} decimal places</small>
         </span>
       </div>

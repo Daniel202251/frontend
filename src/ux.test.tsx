@@ -30,17 +30,29 @@ it("gives precise errors without rounding financial inputs", () => {
   expect(validateAmount("2", 7, { balanceRaw: "19999999" }).issue).toBe("exit.balance");
   expect(validateAmount("2", 7, { maximumRaw: "10000000" }).issue).toBe("exit.high_minimum");
 });
-it("associates the visible label and inline precision error with the input after blur", async () => {
-  await act(() => root.render(createElement(AmountField, { label: "Amount", value: "1.00000001", decimals: 7, unit: "MKA", onChange: () => {} })));
+it("describes the amount unit, hint, precision, and inline error without rounding", async () => {
+  await act(() => root.render(createElement(AmountField, {
+    label: "Amount",
+    value: "1.00000001",
+    decimals: 7,
+    unit: "MKA",
+    hint: "Enter the amount to send.",
+    onChange: () => {},
+  })));
   const input = host.querySelector("input")!;
+  const describedBy = input.getAttribute("aria-describedby")!.split(" ");
   expect(host.querySelector("label")!.htmlFor).toBe(input.id);
   expect(input.hasAttribute("aria-invalid")).toBe(false);
-  expect(input.getAttribute("aria-describedby")).toContain(input.id + "-precision");
+  expect(host.querySelector("#" + input.id + "-unit")!.textContent).toBe("MKA");
+  expect(describedBy).toContain(input.id + "-unit");
+  expect(describedBy).toContain(input.id + "-precision");
+  expect(describedBy).toContain(input.id + "-hint");
   await act(() => input.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
   expect(input.getAttribute("aria-invalid")).toBe("true");
   const error = host.querySelector(".field-error")!;
   expect(input.getAttribute("aria-describedby")!.split(" ")).toContain(error.id);
   expect(error.textContent).toBe(t("input.precision", { decimals: 7 }));
+  expect(input.value).toBe("1.00000001");
 });
 it("compares balances and quote minimums exactly above the safe integer limit", async () => {
   const amount = "9007199254740993";
