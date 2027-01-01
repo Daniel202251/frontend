@@ -63,6 +63,15 @@ it("refreshes a stale review and requires confirmation again",async()=>{
   expect(button(t("action.sign")).disabled).toBe(true);
   expect(host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false);
 });
+it("does not submit or expose a signed payload when wallet cancellation follows an expired unsigned review",async()=>{
+  const p=properties();
+  vi.spyOn(ExitController.prototype,"signExit").mockRejectedValueOnce(new MierkhatError("WalletCancelled","review.stale"));
+  await prepared(p);
+  await act(async()=>button(t("action.sign")).click());
+  expect(p.submit).not.toHaveBeenCalled();
+  expect(host.textContent).not.toContain(attempt.signedXdr);
+  expect(host.textContent).not.toContain(attempt.txHash);
+});
 it("keeps a terminal receipt when the original submit callback later rejects",async()=>{
   const p=properties(); let reject!: (e: unknown)=>void;
   vi.spyOn(ExitController.prototype,"signExit").mockResolvedValue(attempt);
@@ -102,6 +111,7 @@ it("lets the host set the recovery heading without changing status or verified a
   expect(host.textContent).toContain(expected);
   expect(p.submit).not.toHaveBeenCalled();
 });
+
 it("gives two embeds on the same page distinct accessible identifiers",async()=>{
   const secondHost=document.createElement("div"); document.body.append(secondHost);
   const secondRoot=createRoot(secondHost);
