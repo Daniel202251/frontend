@@ -38,6 +38,7 @@ let host: HTMLDivElement, root: Root;
 
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  window.history.replaceState(null, "", "/");
   localStorage.clear();
   sessionStorage.clear();
   vi.clearAllMocks();
@@ -49,6 +50,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(() => root.unmount());
   host.remove();
+  window.history.replaceState(null, "", "/");
 });
 
 const [bundleA, bundleB] = migrationBundles as [
@@ -140,6 +142,24 @@ function button(text: string): HTMLButtonElement | undefined {
 }
 
 describe("Migration route guard: stale quote from a changed route", () => {
+  it("falls back from an invalid requested epoch to a distinct-vault route", async () => {
+    vi.mocked(api.account).mockResolvedValue(funded());
+    window.history.replaceState(null, "", "/?epoch=unsupported");
+    await act(() =>
+      root.render(createElement(Migration, { identity, connect: async () => {} })),
+    );
+
+    expect(host.querySelector<HTMLSelectElement>("select")?.value).toBe(
+      bundleA.epoch,
+    );
+    expect(bundleA.profile.vault.address).not.toBe(
+      bundleA.migration!.destination.address,
+    );
+    expect(host.textContent).toContain(
+      "A migration must move shares to a different vault.",
+    );
+  });
+
   it("exposes each exact refund with its token label inside a keyboard-operable disclosure", async () => {
     const refundTokens = bundleA.tokens.slice(0, 2);
     vi.mocked(api.account).mockResolvedValue(funded());
