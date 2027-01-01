@@ -147,6 +147,7 @@ function button(text: string): HTMLButtonElement | undefined {
 
 describe("Migration route guard: stale quote from a changed route", () => {
   it("falls back from an invalid requested epoch to a distinct-vault route", async () => {
+    vi.mocked(api.account).mockResolvedValue(funded());
     window.history.replaceState(null, "", "/?epoch=unsupported");
     await act(() =>
       root.render(createElement(Migration, { identity, connect: async () => {} })),
