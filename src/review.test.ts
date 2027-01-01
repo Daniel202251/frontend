@@ -35,4 +35,6 @@ it("renders exact human quantities from the actual signed testnet action", () =>
   expect(html).toContain(
     `<span>Intent hash</span><code>${review.intentHash}</code>`,
   );
+  expect(html).toContain("XLM");
+  expect(html).toContain("MKOUT");
 });
