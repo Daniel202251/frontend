@@ -1228,6 +1228,15 @@ svg {
   padding: 25px 0 0;
   border-top: 1px solid var(--strong-line);
 }
+.quote-freshness {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.quote-freshness[data-fresh="false"] {
+  color: var(--error);
+}
 .quote-heading {
   display: flex;
   align-items: center;
@@ -2743,6 +2752,42 @@ svg {
     line-height: 1.5;
   }
 }
+@media (forced-colors: active) {
+  :root {
+    --canvas: Canvas;
+    --text: CanvasText;
+    --muted: CanvasText;
+    --line: CanvasText;
+    --surface: Canvas;
+    --surface-strong: Canvas;
+    --highlight: Highlight;
+    --focus: Highlight;
+  }
+  .button,
+  .text-button,
+  .wallet-option,
+  .notice,
+  .review-facts,
+  input,
+  [role="alert"],
+  [aria-selected="true"] {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+  :focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 3px;
+  }
+  [aria-selected="true"] {
+    border: 3px solid Highlight;
+  }
+  [disabled] {
+    color: GrayText;
+    border-color: GrayText;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

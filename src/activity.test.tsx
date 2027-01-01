@@ -12,6 +12,7 @@ import {
   Activity,
   ReceiptPage,
   classifyReceiptVerification,
+  normalizeActivityHash,
 } from "./pages/Activity.js";
 import { shorten } from "./components/Shared.js";
 import { api, bundles } from "./api.js";
@@ -152,6 +153,45 @@ describe("Activity full hash copy action (#92)", () => {
   });
 });
 
+describe("Activity transaction hash lookup (#91)", () => {
+  it("normalizes whitespace before validating the hash length", () => {
+    expect(normalizeActivityHash(` ${PUBLIC_HASH} `)).toBe(PUBLIC_HASH);
+    expect(normalizeActivityHash(` ${PUBLIC_HASH}x `)).toBeUndefined();
+    expect(normalizeActivityHash(` ${"g".repeat(64)} `)).toBeUndefined();
+  });
+
+  it("does not truncate a pasted hash before surrounding whitespace is removed", async () => {
+    await act(async () => {
+      root.render(createElement(Activity));
+    });
+
+    const input = host.querySelector<HTMLInputElement>("#lookup-hash")!;
+    expect(input.maxLength).toBe(-1);
+    input.value = ` ${PUBLIC_HASH} `;
+    expect(input.value).toBe(` ${PUBLIC_HASH} `);
+    expect(normalizeActivityHash(input.value)).toBe(PUBLIC_HASH);
+  });
+
+  it("distinguishes blocked recovery storage from an empty history", async () => {
+    const getItem = vi
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementation(() => {
+        throw new Error("Storage blocked");
+      });
+
+    await act(async () => {
+      root.render(createElement(Activity));
+    });
+
+    expect(host.textContent).toContain(t("activity.storage_unavailable"));
+    expect(host.textContent).not.toContain(t("activity.empty"));
+    expect(host.textContent).toContain(t("activity.storage_unavailable_note"));
+    expect(host.querySelector("#lookup-hash")).toBeTruthy();
+
+    getItem.mockRestore();
+  });
+});
+
 describe("Receipt verification visibility (#94)", () => {
   const bundle = bundles[0]!;
 
@@ -244,7 +284,8 @@ describe("Receipt verification visibility (#94)", () => {
     );
   });
 
-  it("renders currently unconfirmed copy for an unknown result without exposing private wallet material", async () => {
+  it("renders a public hash lookup without stored records as unconfirmed without exposing private wallet material", async () => {
+    expect(localStorage.length).toBe(0);
     vi.mocked(api.status).mockResolvedValueOnce({
       hash: PUBLIC_HASH,
       state: "unknown",
@@ -268,6 +309,8 @@ describe("Receipt verification visibility (#94)", () => {
     );
     expect(host.textContent).toContain(t("activity.unknown_state"));
     expect(host.textContent).not.toContain(t("withdrawal.confirmed"));
+    expect(vi.mocked(api.status)).toHaveBeenCalledWith(PUBLIC_HASH);
+    expect(host.textContent).not.toContain(PUBLIC_OWNER);
   });
 });
 

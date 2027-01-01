@@ -37,11 +37,20 @@ import {
   icon,
   shorten,
 } from "../components/Shared.js";
-function records(): RecoveryRecord[] {
+function readActivityRecords(): {
+  items: RecoveryRecord[];
+  storageAvailable: boolean;
+} {
   try {
-    return readPendingRecords(localStorage);
+    return {
+      items: readPendingRecords(localStorage),
+      storageAvailable: true,
+    };
   } catch {
-    return [];
+    return {
+      items: [],
+      storageAvailable: false,
+    };
   }
 }
 export type ReceiptVerificationKind =
@@ -70,8 +79,13 @@ function isTerminalObservation(observation: Observation | undefined): boolean {
   return observation?.state === "succeeded" || observation?.state === "failed";
 }
 
+export function normalizeActivityHash(value: string): string | undefined {
+  const normalized = value.trim().toLowerCase();
+  return hashSchema.safeParse(normalized).success ? normalized : undefined;
+}
+
 export function Activity() {
-  const [items, setItems] = useState(records),
+  const [history, setHistory] = useState(readActivityRecords),
     [filter, setFilter] = useState("all"),
     [kindFilter, setKindFilter] = useState("all"),
     [hash, setHash] = useState(""),
@@ -80,8 +94,9 @@ export function Activity() {
       hash: string;
       ok: boolean;
     }>();
+  const items = history.items;
   useEffect(() => {
-    const timer = setInterval(() => setItems(records()), 3000);
+    const timer = setInterval(() => setHistory(readActivityRecords()), 3000);
     return () => clearInterval(timer);
   }, []);
   async function copyHash(targetHash: string) {
@@ -107,8 +122,8 @@ export function Activity() {
         className="hash-search"
         onSubmit={(e) => {
           e.preventDefault();
-          const h = hash.trim().toLowerCase();
-          if (!hashSchema.safeParse(h).success) {
+          const h = normalizeActivityHash(hash);
+          if (!h) {
             setInvalid(true);
             return;
           }
@@ -132,7 +147,6 @@ export function Activity() {
             aria-label={t("activity.hash_label")}
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? "lookup-error" : undefined}
-            maxLength={64}
           />
           <button className="button" type="submit">
             {t("activity.track")}
@@ -185,7 +199,13 @@ export function Activity() {
         </p>
       )}
       <div className="activity-list">
-        {filtered.length ? (
+        {!history.storageAvailable ? (
+          <div className="empty-state activity-storage-unavailable">
+            <Clock size={32} strokeWidth={1.2} aria-hidden="true" />
+            <h3>{t("activity.storage_unavailable")}</h3>
+            <p>{t("activity.storage_unavailable_note")}</p>
+          </div>
+        ) : filtered.length ? (
           filtered.map((r) => (
             <div key={r.hash} className="activity-row">
               <a href={"/receipt/" + r.hash} className="activity-link">
@@ -313,7 +333,7 @@ export function ReceiptPage({
   const valid = hashSchema.safeParse(hash).success;
   const [record] = useState<RecoveryRecord>(
     () =>
-      records().find((r) => r.hash === hash) ?? {
+      readActivityRecords().items.find((r) => r.hash === hash) ?? {
         environment: "testnet",
         epoch: initialBundle.epoch,
         hash,
@@ -579,6 +599,11 @@ export function ReceiptPage({
         <p className="fine-print">
           {t(saved ? "receipt.saved" : "pending.storage_unavailable")}
         </p>
+        {!terminal && (
+          <p className="fine-print" data-recovery-mode="hash-only">
+            {t("receipt.hash_only_note")}
+          </p>
+        )}
         <p className="fine-print" role="status" aria-live="polite">
           {t(
             terminal
