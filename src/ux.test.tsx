@@ -8,6 +8,7 @@ import { validateAmount } from "./validation.js";
 import { Workspace } from "./pages/Workspace.js";
 import { MierkhatError } from "@mierkhat/sdk";
 import { api, bundles } from "./api.js";
+import { Home } from "./pages/Home.js";
 import { t } from "./copy.js";
 vi.mock("./api.js", async importOriginal => {
   const real = await importOriginal<typeof import("./api.js")>();
@@ -40,6 +41,83 @@ it("associates the visible label and inline precision error with the input after
   const error = host.querySelector(".field-error")!;
   expect(input.getAttribute("aria-describedby")!.split(" ")).toContain(error.id);
   expect(error.textContent).toBe(t("input.precision", { decimals: 7 }));
+});
+it("compares balances and quote minimums exactly above the safe integer limit", async () => {
+  const amount = "9007199254740993";
+  const oneRawUnitMore = "9007199254740994";
+  const cases: {
+    value: string;
+    balanceRaw?: string;
+    maximumRaw?: string;
+    invalid: boolean;
+    issue?: "exit.balance" | "exit.high_minimum";
+  }[] = [
+    { value: amount, balanceRaw: amount, invalid: false },
+    {
+      value: oneRawUnitMore,
+      balanceRaw: amount,
+      invalid: true,
+      issue: "exit.balance",
+    },
+    { value: amount, maximumRaw: amount, invalid: false },
+    {
+      value: oneRawUnitMore,
+      maximumRaw: amount,
+      invalid: true,
+      issue: "exit.high_minimum",
+    },
+  ];
+
+  for (const [index, testCase] of cases.entries()) {
+    await act(() =>
+      root.render(
+        createElement(AmountField, {
+          key: index,
+          label: "Amount",
+          value: testCase.value,
+          decimals: 0,
+          unit: "MKA",
+          onChange: () => {},
+          balanceRaw: testCase.balanceRaw,
+          maximumRaw: testCase.maximumRaw,
+        }),
+      ),
+    );
+    const input = host.querySelector("input")!;
+    await act(() => input.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+    expect(input.getAttribute("aria-invalid") === "true").toBe(testCase.invalid);
+    expect(input.value).toBe(testCase.value);
+    expect(
+      validateAmount(testCase.value, 0, {
+        balanceRaw: testCase.balanceRaw,
+        maximumRaw: testCase.maximumRaw,
+      }).raw,
+    ).toBe(testCase.invalid ? undefined : amount);
+    if (testCase.issue)
+      expect(host.querySelector(".field-error")!.textContent).toBe(
+        t(testCase.issue, { decimals: 0 }),
+      );
+  }
+});
+it("keeps the home route headline and navigation available", async () => {
+  await act(() =>
+    root.render(
+      createElement(Home, {
+        bundle: bundles[0]!,
+        error: undefined,
+        refresh: () => {},
+      }),
+    ),
+  );
+  expect(host.querySelector("main.home-page")).not.toBeNull();
+  expect(host.querySelector("h1")!.textContent).toContain(
+    t("home.headline_a"),
+  );
+  const links = [...host.querySelectorAll("a")].map(link =>
+    link.getAttribute("href"),
+  );
+  expect(links).toContain("/app");
+  expect(links).toContain("/activity");
 });
 it("updates the asset precision hint without changing a focused amount", async () => {
   let value = "";
